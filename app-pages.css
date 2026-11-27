@@ -787,3 +787,8 @@ body.clinical-printing #clinicalPreviewDialog .clinical-document {
  .procedure-form,.professional-form { grid-template-columns:1fr; }
  .procedure-form button,.professional-form button { width:100%; }
 }
+
+.clinical-live-preview { margin-top:4px; padding:13px 15px; border:1px solid #b9ceda; border-left:4px solid #2f7da6; border-radius:8px; background:#f4f9fb; color:#263f4e; }
+.clinical-live-preview-label { display:block; margin-bottom:7px; color:#2c6686; font-size:12px; font-weight:800; letter-spacing:.07em; }
+.clinical-live-preview p { margin:0; font-size:14px; line-height:1.55; }
+.clinical-live-preview strong { font-weight:800; }
