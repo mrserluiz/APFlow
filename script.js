@@ -713,13 +713,18 @@ async function loadRequestPatients(){
   requestPatientPool=[...map.values()].sort((a,b)=>(a.patient||'').localeCompare(b.patient||'','pt-BR'));renderRequestPatientResults()
  }catch(error){console.error(error);root.innerHTML='<p>Não foi possível carregar os cadastros.</p>'}
 }
+function updateRequestDueDate(){
+ const form=document.querySelector('#requestForm');const days=Math.min(5,Math.max(3,Number(form.elements.deadlineDays?.value)||3));
+ form.elements.dueDate.value=brDate(addBusinessDays(selectedDate,days))
+}
 function openDialog(){
  if(!canCreateReportRequest()){showToast('Seu cargo pode confeccionar relatórios, mas não criar novos pedidos.');return}
- const form=document.querySelector('#requestForm');form.reset();document.querySelector('#requestSelectedPatient').hidden=true;document.querySelector('#requestSelectedPatient').innerHTML='';document.querySelector('#requestPatientSearch').value='';document.querySelector('#dueDate').value=brDate(addBusinessDays(selectedDate,3));dialog.showModal();loadRequestPatients();setTimeout(()=>document.querySelector('#requestPatientSearch').focus(),50)
+ const form=document.querySelector('#requestForm');form.reset();form.elements.deadlineDays.value='3';updateRequestDueDate();document.querySelector('#requestSelectedPatient').hidden=true;document.querySelector('#requestSelectedPatient').innerHTML='';document.querySelector('#requestPatientSearch').value='';dialog.showModal();loadRequestPatients();setTimeout(()=>document.querySelector('#requestPatientSearch').focus(),50)
 }
 document.querySelectorAll('#newRequest,#newRequestTop').forEach(b=>b.addEventListener('click',openDialog));
 document.querySelectorAll('#closeDialog,#cancelDialog').forEach(b=>b.addEventListener('click',()=>dialog.close()));
 document.querySelector('#requestPatientSearch').addEventListener('input',renderRequestPatientResults);
+document.querySelector('#requestDeadlineDays').addEventListener('change',updateRequestDueDate);
 const patientRegistrationDialog=document.querySelector('#patientRegistrationDialog');
 const patientRegistrationForm=document.querySelector('#patientRegistrationForm');
 const patientAgreement=patientRegistrationForm.elements.agreement;
@@ -807,7 +812,9 @@ document.querySelectorAll('[name="purpose"]').forEach(r=>r.addEventListener('cha
 document.querySelector('#requestForm').addEventListener('submit',async e=>{
  e.preventDefault();const form=e.currentTarget;const data=new FormData(form);const submit=form.querySelector('[type="submit"]');
  if(!String(data.get('patient')||'').trim()){showToast('Pesquise e selecione o cadastro do paciente.');document.querySelector('#requestPatientSearch').focus();return}
- const report={patient:data.get('patient').trim(),code:data.get('code').trim(),birthDate:data.get('birthDate'),phone:data.get('phone').trim(),cpf:data.get('cpf').trim(),rg:data.get('rg').trim(),insuranceCard:data.get('insuranceCard').trim(),agreement:data.get('agreement'),purpose:data.get('purpose')==='Outro'?(data.get('otherPurpose').trim()||'Outro'):data.get('purpose'),therapist:data.get('therapist'),requestDate:dateKey(selectedDate),due:data.get('dueDate'),status:'aguardando',createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
+ const sessionStart=String(data.get('sessionStart')||'');const sessionEnd=String(data.get('sessionEnd')||'');
+ if(sessionStart&&sessionEnd&&sessionEnd<sessionStart){showToast('A data final das sessões não pode ser anterior à data inicial.');form.elements.sessionEnd.focus();return}
+ const report={patient:data.get('patient').trim(),code:data.get('code').trim(),birthDate:data.get('birthDate'),phone:data.get('phone').trim(),cpf:data.get('cpf').trim(),rg:data.get('rg').trim(),insuranceCard:data.get('insuranceCard').trim(),agreement:data.get('agreement'),purpose:data.get('purpose')==='Outro'?(data.get('otherPurpose').trim()||'Outro'):data.get('purpose'),therapist:data.get('therapist'),requestDate:dateKey(selectedDate),deadlineBusinessDays:Number(data.get('deadlineDays')),due:data.get('dueDate'),sessionCount:Number(data.get('sessionCount')),sessionStart,sessionEnd,status:'aguardando',createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
  submit.disabled=true;submit.textContent='Enviando...';
  try{await addDoc(collection(db,'relatorios'),report);form.reset();dialog.close();showToast('Solicitação salva no APFlow.')}catch(error){console.error(error);showToast('Não foi possível salvar. Ative o Firestore e confira as regras.')}finally{submit.disabled=false;submit.textContent='Enviar pedido'}
 });
