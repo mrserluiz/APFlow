@@ -283,10 +283,16 @@ function localDateValue(date=new Date()){const offset=date.getTimezoneOffset();r
 function reportBrDate(value){if(!value)return'';const parts=String(value).slice(0,10).split('-');return parts.length===3?`${parts[2]}/${parts[1]}/${parts[0]}`:value}
 function updateClinicalEvolutionSummary(){
  const form=document.querySelector('#clinicalReportForm');if(!form)return;
- const sessions=String(form.elements.sessionCount?.value||'').trim();
- document.querySelector('#editorEvolutionSessions').textContent=sessions||'—';
- document.querySelector('#editorEvolutionStart').textContent=reportBrDate(form.elements.sessionStart?.value)||'—';
- document.querySelector('#editorEvolutionEnd').textContent=reportBrDate(form.elements.sessionEnd?.value)||'—';
+ const set=(selector,value,fallback)=>{const element=document.querySelector(selector);if(element)element.textContent=String(value||'').trim()||fallback};
+ set('#editorPreviewPatient',form.elements.patient?.value,'<nome>');
+ set('#editorPreviewHd',form.elements.hd?.value,'<hd>');
+ set('#editorPreviewClinicalItem',form.elements.clinicalItem?.value,'<quadro_clinico>');
+ set('#editorPreviewEva',form.elements.eva?.value,'<eva>');
+ set('#editorPreviewProtocol',form.elements.treatmentProtocol?.value,'<protocolo>');
+ set('#editorPreviewEvolution',form.elements.evolution?.value,'<evolucao>');
+ set('#editorPreviewSessions',form.elements.sessionCount?.value,'<numero_sessoes>');
+ set('#editorPreviewStart',reportBrDate(form.elements.sessionStart?.value),'<data_inicio>');
+ set('#editorPreviewEnd',reportBrDate(form.elements.sessionEnd?.value),'<data_final>');
 }
 function updateClinicalFinalizeState(){
  const form=document.querySelector('#clinicalReportForm');
@@ -324,7 +330,7 @@ function fillClinicalPreview(report){
  document.querySelector('#clinicalDocumentSessions').textContent=report.sessionCount||'—';
  document.querySelector('#clinicalDocumentSessionStart').textContent=reportBrDate(report.sessionStart)||'—';
  document.querySelector('#clinicalDocumentSessionEnd').textContent=reportBrDate(report.sessionEnd)||'—';
- const evolution=String(report.evolution||'').trim();document.querySelector('#clinicalDocumentEvolution').textContent=evolution?' '+evolution:'';
+ const evolution=String(report.evolution||'').trim().replace(/[.\s]+$/,'');document.querySelector('#clinicalDocumentEvolution').textContent=evolution||'Não informado';
  document.querySelector('#clinicalDocumentDate').textContent=reportBrDate(report.reportDate)||report.finalizedDate||new Intl.DateTimeFormat('pt-BR').format(new Date());
 }
 function openClinicalPreview(report){
