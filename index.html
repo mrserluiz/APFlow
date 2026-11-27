@@ -17,7 +17,7 @@
   <link rel="apple-touch-icon" href="assets/apflow-app-icon.svg?v=20261112-01">
   <link rel="stylesheet" href="styles.css?v=20261112-01">
   <link rel="stylesheet" href="login.css?v=20261111-01">
-  <link rel="stylesheet" href="app-pages.css?v=20261127-03">
+  <link rel="stylesheet" href="app-pages.css?v=20261127-04">
   <link rel="stylesheet" href="icons.css">
 </head>
 <body>
@@ -545,7 +545,12 @@
           <small>A limpeza remove todos os agendamentos, inclusive históricos, faltas e horários travados. Usuários, profissionais, relatórios e portais não serão apagados.</small>
         </section>
 
-        <section class="admin-section" id="adminProfessionalsSection">
+        <nav class="admin-tabs" aria-label="Áreas da administração">
+          <button class="admin-tab active" type="button" id="adminProfessionalsTab" data-admin-tab="professionals" aria-selected="true">Procedimentos e profissionais</button>
+          <button class="admin-tab" type="button" id="adminUsersTab" data-admin-tab="users" aria-selected="false">Usuários e cargos</button>
+        </nav>
+
+        <section class="admin-section admin-tab-panel" id="adminProfessionalsSection" data-admin-panel="professionals">
           <h3>Procedimentos e profissionais</h3>
           <p>Crie as categorias da agenda e vincule cada profissional ao procedimento correto.</p>
           <div class="admin-creation-block">
@@ -567,7 +572,7 @@
           </div>
           <div class="admin-list professional-admin-list" id="adminTherapistList"></div>
         </section>
-        <section class="admin-section" id="adminUsersSection">
+        <section class="admin-section admin-tab-panel" id="adminUsersSection" data-admin-panel="users" hidden>
           <h3>Usuários e cargos</h3>
           <p>Defina quais áreas cada usuário poderá acessar.</p>
           <div class="admin-list" id="userRoleList"><p class="empty-mini">Carregando usuários...</p></div>
@@ -626,7 +631,7 @@
       </div>
     </div>
   </section>
-  <script type="module" src="script.js?v=20261127-03"></script>
+  <script type="module" src="script.js?v=20261127-04"></script>
 <!-- publicação: calendário sem semana excedente 2026-11-10-04 -->
 </body>
 </html>
