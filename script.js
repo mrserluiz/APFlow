@@ -33,6 +33,8 @@ let appointments=[];let stopAppointments=null;
 let agendaMode=null;let moveSource=null;let selectedAgendaAppointment=null;let pendingScheduleAction=null;let pendingChargeAppointment=null;let appointmentContext='agendar';
 const defaultAuthorizationPortals=[{id:'orizon-brasil',name:'Orizon Brasil',url:'https://www.orizonbrasil.com.br/acesso-restrito.html',iconUrl:'',openMode:'internal',active:true,order:1,isDefault:true}];
 let portals=[...defaultAuthorizationPortals];let portalsConnected=false;let currentUserIsAdmin=false;let currentUserRole='equipe';let adminFunctionsEnabled=true;let currentPortalUrl='';let activeClinicalReport=null;let pendingClinicalStart=null;
+const defaultProcedures=['Médico','Cinesio Manhã','Eletro Manhã','Cinesio Tarde','Eletro Tarde','Acupuntura','RPG','Hidroterapia','Pilates','Uro-Ginecológica','Cirurgia','Osteopatia','Programa Longevidade','Massagem','Terapia Ocupacional','Quiropraxia'];
+let procedures=[...defaultProcedures];
 const defaultProfessionals=[
  {id:'vanessa',name:'Dra. Vanessa',profession:'Fisioterapeuta',scheduleGroup:'Cinesio Manhã',agendaColumns:5,isDefault:true},
  {id:'camila',name:'Dra. Camila',profession:'Fisioterapeuta',scheduleGroup:'Cinesio Manhã',agendaColumns:5,isDefault:true},
@@ -43,7 +45,22 @@ const defaultProfessionals=[
  {id:'julliane',name:'Dr.(a) Disponível',profession:'Fisioterapeuta',scheduleGroup:'Cinesio Tarde',agendaColumns:5,isDefault:true},
  {id:'alex',name:'Dr. Alex',profession:'Fisioterapeuta',scheduleGroup:'Eletro Tarde',agendaColumns:4,isDefault:true},
  {id:'larissa',name:'Dr. Alan',profession:'Fisioterapeuta',scheduleGroup:'Eletro Tarde',agendaColumns:4,isDefault:true},
- {id:'marcia',name:'Dra. Marcia',profession:'Fisioterapeuta',scheduleGroup:'Eletro Tarde',agendaColumns:4,isDefault:true}
+ {id:'marcia',name:'Dra. Marcia',profession:'Fisioterapeuta',scheduleGroup:'Eletro Tarde',agendaColumns:4,isDefault:true},
+ {id:'acupuntura',name:'ACUPUNTURA',profession:'Acupuntura',scheduleGroup:'Acupuntura',agendaColumns:4,isDefault:true},
+ {id:'rpg-vanessa',name:'Vanessa',profession:'RPG',scheduleGroup:'RPG',agendaColumns:4,isDefault:true},
+ {id:'rpg-daniele-gaeta',name:'Daniele Gaeta',profession:'RPG',scheduleGroup:'RPG',agendaColumns:4,isDefault:true},
+ {id:'rpg-ilca',name:'Ilca',profession:'RPG',scheduleGroup:'RPG',agendaColumns:4,isDefault:true},
+ {id:'rpg-ivanira',name:'Ivanira',profession:'RPG',scheduleGroup:'RPG',agendaColumns:4,isDefault:true},
+ {id:'hidro-marcos',name:'Marcos',profession:'Hidroterapia',scheduleGroup:'Hidroterapia',agendaColumns:4,isDefault:true},
+ {id:'pilates-taiane',name:'Taiane',profession:'Pilates',scheduleGroup:'Pilates',agendaColumns:4,isDefault:true},
+ {id:'pilates-fernanda',name:'Fernanda Pilates',profession:'Pilates',scheduleGroup:'Pilates',agendaColumns:4,isDefault:true},
+ {id:'pilates-vanessa',name:'Vanessa Pilates',profession:'Pilates',scheduleGroup:'Pilates',agendaColumns:4,isDefault:true},
+ {id:'uro-gabrielle',name:'Gabrielle',profession:'Uro-Ginecológica',scheduleGroup:'Uro-Ginecológica',agendaColumns:4,isDefault:true},
+ {id:'uro-caroline',name:'Caroline',profession:'Uro-Ginecológica',scheduleGroup:'Uro-Ginecológica',agendaColumns:4,isDefault:true},
+ {id:'cirurgia',name:'Cirurgia',profession:'Cirurgia',scheduleGroup:'Cirurgia',agendaColumns:4,isDefault:true},
+ {id:'longevidade-elaine',name:'Elaine',profession:'Programa Longevidade',scheduleGroup:'Programa Longevidade',agendaColumns:4,isDefault:true},
+ {id:'to-priscila',name:'Priscila',profession:'Terapia Ocupacional',scheduleGroup:'Terapia Ocupacional',agendaColumns:4,isDefault:true},
+ {id:'quiropraxia-ruan',name:'Ruan',profession:'Quiropraxia',scheduleGroup:'Quiropraxia',agendaColumns:4,isDefault:true}
 ];
 const professionalNameAliases={
  'Dra. Julliane':'Dr.(a) Disponível',
@@ -447,22 +464,42 @@ function connectPortals(){
  if(portalsConnected)return;portalsConnected=true;
  onSnapshot(query(collection(db,'portais'),orderBy('order')),snapshot=>{const saved=snapshot.docs.map(item=>({id:item.id,...item.data()})).filter(item=>item.active!==false);const savedKeys=new Set(saved.flatMap(item=>[String(item.name||'').toLowerCase(),String(item.url||'').toLowerCase()]));const defaults=defaultAuthorizationPortals.filter(item=>!savedKeys.has(item.name.toLowerCase())&&!savedKeys.has(item.url.toLowerCase()));portals=[...defaults,...saved].sort((a,b)=>(a.order||0)-(b.order||0));renderPortals()},error=>{console.error(error);portals=[...defaultAuthorizationPortals];renderPortals();showToast('Portal padrão carregado; não foi possível sincronizar outros portais.')});
 }
+function procedureName(person){return person.scheduleGroup||person.profession||'Fisioterapia'}
+function renderProcedures(){
+ const select=document.querySelector('#professionalProcedure');const previous=select?.value||'';
+ if(select){select.innerHTML=procedures.map(name=>`<option value="${name}">${name}</option>`).join('');if(procedures.includes(previous))select.value=previous}
+ const list=document.querySelector('#adminProcedureList');if(list){list.innerHTML='';procedures.forEach(name=>{const chip=document.createElement('span');chip.className='procedure-chip';chip.textContent=name;list.append(chip)})}
+}
 function renderTherapistCounts(){
- const groups=['Médico','Fisioterapeuta','Pilates','RPG'];
- groups.forEach(group=>{const list=document.querySelector(`[data-profession-list="${group}"]`);const people=therapists.filter(person=>(person.profession||'Fisioterapeuta')===group);list.innerHTML=people.length?'':'<p class="empty-mini">Nenhum profissional.</p>';if(group==='Fisioterapeuta'){['Cinesio Manhã','Eletro Manhã','Cinesio Tarde','Eletro Tarde'].forEach(scheduleGroup=>{const members=people.filter(person=>person.scheduleGroup===scheduleGroup);if(!members.length)return;const subgroup=document.createElement('details');subgroup.className='directory-subgroup';subgroup.open=true;const summary=document.createElement('summary');summary.innerHTML=`${scheduleGroup}<span>⌄</span>`;const memberList=document.createElement('div');members.forEach(person=>appendProfessionalLink(memberList,person));subgroup.append(summary,memberList);list.append(subgroup)});people.filter(person=>!person.scheduleGroup).forEach(person=>appendProfessionalLink(list,person))}else people.forEach(person=>appendProfessionalLink(list,person))});
+ const root=document.querySelector('#professionalDirectoryGroups');if(!root)return;root.innerHTML='';
+ const available=[...procedures,...therapists.map(procedureName).filter(name=>!procedures.includes(name))];
+ available.forEach((group,index)=>{
+  const people=therapists.filter(person=>procedureName(person)===group);
+  const section=document.createElement('details');section.open=index<6||people.length>0;
+  const summary=document.createElement('summary');summary.innerHTML=`${group}<span>⌄</span>`;
+  const list=document.createElement('div');
+  if(!people.length)list.innerHTML='<p class="empty-mini">Nenhum profissional.</p>';
+  else people.forEach(person=>appendProfessionalLink(list,person));
+  section.append(summary,list);root.append(section)
+ });
 }
 function appendProfessionalLink(list,person){const link=document.createElement('button');link.type='button';link.className='professional-link';link.innerHTML=`<span>${person.name}</span><b>›</b>`;link.addEventListener('click',()=>openProfessionalAgenda(person.name));list.append(link)}
+function agendaColumnCount(person){return Math.min(6,Math.max(3,Number(person?.agendaColumns)||4))}
 function renderTherapists(){
  const filter=document.querySelector('#therapistFilter');const request=document.querySelector('#requestTherapist');const agenda=document.querySelector('#agendaProfessional');
  const selectedFilter=filter.value;const selectedRequest=request.value;const selectedAgenda=agenda.value;
  filter.innerHTML='<option value="">Todas</option>'+therapists.map(t=>`<option>${t.name}</option>`).join('');
- request.innerHTML='<option value="">Selecione</option>'+therapists.filter(t=>(t.profession||'Fisioterapeuta')==='Fisioterapeuta').map(t=>`<option>${t.name}</option>`).join('');
+ request.innerHTML='<option value="">Selecione</option>'+therapists.map(t=>`<option>${t.name}</option>`).join('');
  agenda.innerHTML='<option value="">Todos os profissionais</option>'+therapists.map(t=>`<option>${t.name}</option>`).join('');
  if(therapists.some(t=>t.name===selectedFilter))filter.value=selectedFilter;if(therapists.some(t=>t.name===selectedRequest))request.value=selectedRequest;if(therapists.some(t=>t.name===selectedAgenda))agenda.value=selectedAgenda;
- renderTherapistCounts();
+ renderProcedures();renderTherapistCounts();
  const adminList=document.querySelector('#adminTherapistList');const professionalCount=document.querySelector('#adminProfessionalCount');if(professionalCount)professionalCount.textContent=`${therapists.length} ${therapists.length===1?'profissional':'profissionais'}`;
  adminList.innerHTML=therapists.length?'':'<p class="empty-mini">Nenhum profissional cadastrado.</p>';
- therapists.forEach(person=>{const row=document.createElement('div');row.className='admin-row';row.innerHTML=`<div><strong>${person.name}</strong><small>${person.scheduleGroup||person.profession||'Fisioterapeuta'}</small></div><label class="column-setting">Agenda <select aria-label="Colunas da agenda de ${person.name}" ${person.isDefault?'disabled title="Profissional da lista inicial"':''}><option value="4" ${(person.agendaColumns||4)===4?'selected':''}>4 colunas</option><option value="5" ${person.agendaColumns===5?'selected':''}>5 colunas</option></select></label>`;const select=row.querySelector('select');if(!person.isDefault)select.addEventListener('change',async event=>{event.target.disabled=true;try{await updateDoc(doc(db,'profissionais',person.id),{agendaColumns:Number(event.target.value),updatedAt:serverTimestamp()});showToast('Formato da agenda atualizado.')}catch(error){console.error(error);showToast('Não foi possível atualizar a agenda.')}finally{event.target.disabled=false}});adminList.append(row)});
+ therapists.forEach(person=>{
+  const row=document.createElement('div');row.className='admin-row';const currentColumns=agendaColumnCount(person);
+  row.innerHTML=`<div><strong>${person.name}</strong><small>${procedureName(person)}</small></div><label class="column-setting">Agenda <select aria-label="Colunas da agenda de ${person.name}">${[3,4,5,6].map(value=>`<option value="${value}" ${currentColumns===value?'selected':''}>${value} colunas</option>`).join('')}</select></label>`;
+  const select=row.querySelector('select');select.addEventListener('change',async event=>{event.target.disabled=true;try{const payload={name:person.name,profession:person.profession||procedureName(person),scheduleGroup:procedureName(person),agendaColumns:Number(event.target.value),active:true,updatedAt:serverTimestamp()};await setDoc(doc(db,'profissionais',person.id),payload,{merge:true});showToast('Formato da agenda atualizado.')}catch(error){console.error(error);showToast('Não foi possível atualizar a agenda.')}finally{event.target.disabled=false}});adminList.append(row)
+ });
  renderAgenda();
 }
 function switchPage(view,persist=true){const available=[...document.querySelectorAll('.tool[data-view]')].filter(item=>!item.hidden).map(item=>item.dataset.view);const target=available.includes(view)?view:'inicio';document.querySelectorAll('.tool[data-view]').forEach(item=>item.classList.toggle('active',item.dataset.view===target));document.querySelectorAll('.page-view').forEach(page=>page.hidden=page.dataset.page!==target);if(persist)localStorage.setItem('apflow.activePage',target)}
@@ -537,7 +574,7 @@ function createAgendaSlot(time,column,appointment,emptyLabel){
  slot.addEventListener('click',()=>handleSlotClick(slot,appointment));slot.addEventListener('dblclick',event=>{if(appointment?.locked)return;event.preventDefault();if(appointment)openPatientRecord(appointment);else openAppointment(slot,null,'agendar')});return slot;
 }
 function renderAgenda(){
- const root=document.querySelector('#agendaSchedule');const selectedName=document.querySelector('#agendaProfessional').value;const professional=therapists.find(person=>person.name===selectedName);const columns=professional?.agendaColumns===5?5:4;
+ const root=document.querySelector('#agendaSchedule');const selectedName=document.querySelector('#agendaProfessional').value;const professional=therapists.find(person=>person.name===selectedName);const columns=agendaColumnCount(professional);
  root.style.setProperty('--agenda-columns',columns);root.dataset.columns=String(columns);root.innerHTML='';
  if(!selectedName){root.innerHTML='<div class="agenda-welcome"><strong>Selecione um profissional</strong><p>Escolha uma agenda para visualizar os horários da manhã e da tarde.</p></div>';return}
  const allowedPeriods=professional?.scheduleGroup?.includes('Manhã')?['manha']:professional?.scheduleGroup?.includes('Tarde')?['tarde']:['manha','tarde'];
@@ -936,7 +973,7 @@ async function openPatientSearch(){
 }
 async function setWholeDayLock(lock){
  const professionalName=document.querySelector('#agendaProfessional').value;const professional=therapists.find(item=>item.name===professionalName);if(!professional)return;
- const columns=professional.agendaColumns===5?5:4;const periods=professional.scheduleGroup?.includes('Manhã')?['manha']:professional.scheduleGroup?.includes('Tarde')?['tarde']:['manha','tarde'];const times=periods.flatMap(period=>agendaSlots[period]);const active=appointments.filter(item=>item.cancelled!==true&&item.locked!==false);const batch=writeBatch(db);let changes=0;
+ const columns=agendaColumnCount(professional);const periods=professional.scheduleGroup?.includes('Manhã')?['manha']:professional.scheduleGroup?.includes('Tarde')?['tarde']:['manha','tarde'];const times=periods.flatMap(period=>agendaSlots[period]);const active=appointments.filter(item=>item.cancelled!==true&&item.locked!==false);const batch=writeBatch(db);let changes=0;
  if(lock){for(const time of times)for(let column=1;column<=columns;column++){if(active.some(item=>item.time===time&&Number(item.column)===column))continue;const ref=doc(collection(db,'agendamentos'));batch.set(ref,{professional:professionalName,date:dateKey(selectedDate),time,column,locked:true,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});changes++}}
  else active.filter(item=>item.locked===true).forEach(item=>{batch.update(doc(db,'agendamentos',item.id),{locked:false,updatedAt:serverTimestamp()});changes++});
  if(!changes){showToast(lock?'Não há células vazias para travar.':'Não há células travadas.');return}
@@ -1072,7 +1109,7 @@ function applyAdminPreviewMode(preview){
 async function revealApp(user){
  loginScreen.classList.add('hidden');document.querySelector('.user-area strong').textContent=user.displayName||'Equipe APFlow';setConnection(true,'Firebase conectado');
  if(!firestoreConnected){firestoreConnected=true;connectFirestore()}
- if(!therapistsConnected){therapistsConnected=true;connectTherapists()}
+ if(!therapistsConnected){therapistsConnected=true;connectProcedures();connectTherapists()}
  connectPortals();
  try{const profile=await getDoc(doc(db,'usuarios',user.uid));if(profile.exists()){currentUserRole=profile.data().role||'equipe';if(currentUserRole==='admin'){currentUserIsAdmin=true;document.querySelector('#adminModeToggle').hidden=false;connectAdminUsers();applyAdminPreviewMode(localStorage.getItem('apflow.adminPreview')==='true');if(adminFunctionsEnabled)switchPage(localStorage.getItem('apflow.activePage')||'inicio',false)}}}catch(error){console.error('Perfil indisponível:',error)}
  applyReportRolePermissions();startReportReminderSchedule();
@@ -1127,6 +1164,12 @@ document.querySelector('#refreshAppButton')?.addEventListener('click',()=>locati
 document.querySelector('#logoutButton').addEventListener('click',async()=>{await signOut(auth);location.reload()});
 onAuthStateChanged(auth,user=>{if(user)revealApp(user);else showLogin()});
 
+function connectProcedures(){
+ onSnapshot(query(collection(db,'procedimentos'),orderBy('name')),snapshot=>{
+  const saved=snapshot.docs.map(item=>String(item.data().name||'').trim()).filter(Boolean);
+  procedures=[...defaultProcedures,...saved.filter(name=>!defaultProcedures.some(base=>base.toLocaleLowerCase('pt-BR')===name.toLocaleLowerCase('pt-BR')))];renderProcedures();renderTherapistCounts()
+ },error=>{console.error(error);procedures=[...defaultProcedures];renderProcedures();renderTherapistCounts()})
+}
 function connectTherapists(){
  onSnapshot(query(collection(db,'profissionais'),orderBy('name')),snapshot=>{const saved=snapshot.docs.map(item=>{const data=item.data();return{id:item.id,...data,name:currentProfessionalName(data.name)}}).filter(item=>item.active!==false);const savedByName=new Map(saved.map(person=>[person.name.toLowerCase(),person]));const defaultsMerged=defaultProfessionals.map(defaultPerson=>{const savedPerson=savedByName.get(defaultPerson.name.toLowerCase());if(!savedPerson)return defaultPerson;savedByName.delete(defaultPerson.name.toLowerCase());return{...defaultPerson,...savedPerson,scheduleGroup:savedPerson.scheduleGroup||defaultPerson.scheduleGroup,agendaColumns:savedPerson.agendaColumns||defaultPerson.agendaColumns,isDefault:false}});therapists=[...defaultsMerged,...savedByName.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));renderTherapists()},error=>{console.error(error);therapists=[...defaultProfessionals];renderTherapists();showToast('Lista padrão carregada; Firebase indisponível.')});
 }
@@ -1171,7 +1214,7 @@ async function generateDemoSchedule(event){
  try{
   const existingSnapshot=await getDocs(query(collection(db,'agendamentos'),where('date','==',date)));const occupied=new Set(existingSnapshot.docs.map(item=>{const value=item.data();return `${value.professional}|${value.time}|${value.column}`}));
   const people=therapists.filter(person=>person.active!==false);const operations=[];let patientIndex=Math.floor(Math.random()*demoPatients.length);
-  people.forEach(person=>{const columns=person.agendaColumns===5?5:4;demoSlotsFor(person).forEach(time=>{for(let column=1;column<=columns;column++){const key=`${person.name}|${time}|${column}`;if(occupied.has(key)||Math.random()>0.42)continue;const fake=demoPatients[patientIndex++%demoPatients.length];const reference=doc(collection(db,'agendamentos'));operations.push(batch=>batch.set(reference,{professional:person.name,date,time,column,patient:fake[0],code:fake[1],agreement:fake[2],treatment:fake[3],present:Math.random()<0.22,billed:Math.random()<0.18,cancelled:false,demo:true,createdAt:serverTimestamp(),updatedAt:serverTimestamp()}))}})});
+  people.forEach(person=>{const columns=agendaColumnCount(person);demoSlotsFor(person).forEach(time=>{for(let column=1;column<=columns;column++){const key=`${person.name}|${time}|${column}`;if(occupied.has(key)||Math.random()>0.42)continue;const fake=demoPatients[patientIndex++%demoPatients.length];const reference=doc(collection(db,'agendamentos'));operations.push(batch=>batch.set(reference,{professional:person.name,date,time,column,patient:fake[0],code:fake[1],agreement:fake[2],treatment:fake[3],present:Math.random()<0.22,billed:Math.random()<0.18,cancelled:false,demo:true,createdAt:serverTimestamp(),updatedAt:serverTimestamp()}))}})});
   await commitBatches(operations);showToast(`${operations.length} agendamentos fictícios criados.`);adminDialog.close();connectAppointments()
  }catch(error){console.error(error);showToast('Não foi possível gerar a agenda de demonstração.')}finally{button.disabled=false;button.textContent='Gerar demonstração'}
 }
@@ -1257,6 +1300,15 @@ document.querySelector('#sidebarAddProfessional').addEventListener('click',()=>a
 document.querySelector('#closeAdmin').addEventListener('click',()=>adminDialog.close());
 document.querySelectorAll('#generateDemoSchedule,#generateDemoSchedulePage').forEach(button=>button.addEventListener('click',generateDemoSchedule));
 document.querySelectorAll('#clearAllSchedules,#clearAllSchedulesPage').forEach(button=>button.addEventListener('click',clearAllSchedules));
-document.querySelector('#therapistForm').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget;const data=new FormData(form);const name=data.get('name').trim();const profession=data.get('profession');const agendaColumns=Number(data.get('agendaColumns'));const button=form.querySelector('button');if(!name)return;button.disabled=true;try{await addDoc(collection(db,'profissionais'),{name,profession,agendaColumns,active:true,createdAt:serverTimestamp(),createdBy:auth.currentUser.uid});form.reset();showToast(`${profession} adicionado.`)}catch(error){console.error(error);showToast('Não foi possível adicionar o profissional.')}finally{button.disabled=false}});
+document.querySelector('#procedureForm').addEventListener('submit',async event=>{
+ event.preventDefault();const form=event.currentTarget;const name=String(new FormData(form).get('name')||'').trim();const button=form.querySelector('button');if(!name)return;
+ if(procedures.some(item=>item.toLocaleLowerCase('pt-BR')===name.toLocaleLowerCase('pt-BR'))){showToast('Este procedimento já está cadastrado.');return}
+ button.disabled=true;try{await addDoc(collection(db,'procedimentos'),{name,active:true,createdAt:serverTimestamp(),createdBy:auth.currentUser.uid});form.reset();showToast('Procedimento adicionado.')}catch(error){console.error(error);showToast('Não foi possível adicionar o procedimento. Publique as regras atualizadas do Firestore.')}finally{button.disabled=false}
+});
+document.querySelector('#therapistForm').addEventListener('submit',async event=>{
+ event.preventDefault();const form=event.currentTarget;const data=new FormData(form);const name=String(data.get('name')||'').trim();const procedure=String(data.get('procedure')||'').trim();const agendaColumns=agendaColumnCount({agendaColumns:data.get('agendaColumns')});const button=form.querySelector('button');if(!name||!procedure)return;
+ if(therapists.some(item=>item.name.toLocaleLowerCase('pt-BR')===name.toLocaleLowerCase('pt-BR'))){showToast('Este profissional já está cadastrado.');return}
+ button.disabled=true;try{await addDoc(collection(db,'profissionais'),{name,profession:procedure,scheduleGroup:procedure,agendaColumns,active:true,createdAt:serverTimestamp(),createdBy:auth.currentUser.uid});form.reset();form.elements.agendaColumns.value='4';renderProcedures();showToast(`${name} adicionado a ${procedure}.`)}catch(error){console.error(error);showToast('Não foi possível adicionar o profissional.')}finally{button.disabled=false}
+});
 
 updateSelectedDate();renderCalendar();resetAgendaMode();render();switchPage(localStorage.getItem('apflow.activePage')||'inicio',false);
