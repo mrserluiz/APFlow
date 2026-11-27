@@ -758,3 +758,32 @@ body.clinical-printing #clinicalPreviewDialog .clinical-document {
 .whatsapp-tool{text-decoration:none}
 .whatsapp-tool .whatsapp-nav-icon{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#20a967;color:#fff;font:900 14px/1 "Segoe UI",Arial,sans-serif;box-shadow:0 1px 3px rgba(18,93,58,.25)}
 .whatsapp-tool:hover .whatsapp-nav-icon{background:#178a53}
+
+
+/* Administração de procedimentos e profissionais */
+.admin-creation-block { margin-top:14px; padding:14px; border:1px solid #d3dfe6; border-radius:10px; background:#f8fbfc; }
+.admin-creation-block h4 { margin:0 0 10px; color:#204b63; font-size:15px; }
+.procedure-form { display:grid; grid-template-columns:minmax(190px,1fr) auto; gap:10px; align-items:end; }
+.professional-form { display:grid; grid-template-columns:minmax(170px,1.25fr) minmax(150px,1fr) minmax(120px,.65fr) auto; gap:10px; align-items:end; }
+.procedure-form label,.professional-form label { min-width:0; font-weight:700; color:#304b5b; }
+.procedure-form input,.professional-form input,.professional-form select { width:100%; min-width:0; box-sizing:border-box; margin-top:5px; padding:10px; border:1px solid #c5d2da; border-radius:7px; background:#fff; font:inherit; }
+.procedure-form button,.professional-form button { white-space:nowrap; max-width:100%; }
+.procedure-chips { display:flex; flex-wrap:wrap; gap:7px; margin-top:11px; max-height:104px; overflow:auto; }
+.procedure-chip { padding:5px 9px; border:1px solid #c9d8e0; border-radius:999px; background:#fff; color:#31566a; font-size:12px; }
+.professional-admin-list { margin-top:14px; }
+.professional-directory > #professionalDirectoryGroups > details + details { border-top:1px solid #dce4e9; }
+.physio-report-narrative { text-align:justify; text-indent:2.1em; }
+.physio-report-narrative strong { font-weight:700; }
+.physio-schedule[data-columns="3"] .column-markers .column-3 { background:#aaa; }
+.physio-schedule[data-columns="4"] .column-markers .column-4 { background:#aaa; }
+.physio-schedule[data-columns="6"] .column-markers .column-4 { background:#74354f; }
+.physio-schedule[data-columns="6"] .column-markers .column-5 { background:#d19035; }
+.physio-schedule[data-columns="6"] .column-markers .column-6 { background:#aaa; }
+@media (max-width:1100px) {
+ .professional-form { grid-template-columns:1fr 1fr; }
+ .professional-form button { justify-self:start; }
+}
+@media (max-width:680px) {
+ .procedure-form,.professional-form { grid-template-columns:1fr; }
+ .procedure-form button,.professional-form button { width:100%; }
+}
