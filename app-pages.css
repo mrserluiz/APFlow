@@ -752,3 +752,9 @@ body.clinical-printing #clinicalPreviewDialog .clinical-document {
 .clinical-suggestion-admin-actions .danger-button{border:1px solid #bd4a4a;border-radius:6px;background:#fff;color:#a33131}
 .clinical-suggestion-admin-actions .danger-button:hover{background:#a33131;color:#fff}
 @media(max-width:700px){.clinical-suggestion-preview-actions{align-items:stretch;flex-direction:column}.clinical-suggestion-admin-actions{width:100%}.clinical-suggestion-admin-actions button{flex:1}.clinical-suggestion-preview-actions>#applyClinicalSuggestion{width:100%}}
+
+
+/* Acesso rápido ao portal do WhatsApp */
+.whatsapp-tool{text-decoration:none}
+.whatsapp-tool .whatsapp-nav-icon{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#20a967;color:#fff;font:900 14px/1 "Segoe UI",Arial,sans-serif;box-shadow:0 1px 3px rgba(18,93,58,.25)}
+.whatsapp-tool:hover .whatsapp-nav-icon{background:#178a53}
