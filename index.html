@@ -17,7 +17,7 @@
   <link rel="apple-touch-icon" href="assets/apflow-app-icon.svg?v=20261112-01">
   <link rel="stylesheet" href="styles.css?v=20261112-01">
   <link rel="stylesheet" href="login.css?v=20261111-01">
-  <link rel="stylesheet" href="app-pages.css?v=20261127-01">
+  <link rel="stylesheet" href="app-pages.css?v=20261127-02">
   <link rel="stylesheet" href="icons.css">
 </head>
 <body>
@@ -45,11 +45,8 @@
         <div class="days" id="calendarDays"></div>
       </section>
 
-      <nav class="professional-directory" aria-label="Agendas por setor">
-        <details open><summary>Médicos <span>⌄</span></summary><div data-profession-list="Médico"><p class="empty-mini">Nenhum profissional.</p></div></details>
-        <details open><summary>Fisioterapia <span>⌄</span></summary><div data-profession-list="Fisioterapeuta"><p class="empty-mini">Nenhum profissional.</p></div></details>
-        <details><summary>Pilates <span>⌄</span></summary><div data-profession-list="Pilates"><p class="empty-mini">Nenhum profissional.</p></div></details>
-        <details><summary>RPG <span>⌄</span></summary><div data-profession-list="RPG"><p class="empty-mini">Nenhum profissional.</p></div></details>
+      <nav class="professional-directory" aria-label="Agendas por procedimento">
+        <div id="professionalDirectoryGroups"></div>
         <button class="add-professional admin-only" id="sidebarAddProfessional" type="button" hidden>Adicionar +</button>
       </nav>
     </aside>
@@ -509,11 +506,7 @@
           <h1>Relatório Fisioterapêutico</h1>
         </header>
         <div class="physio-report-body">
-          <p><strong>1- Paciente:</strong> <span id="clinicalDocumentPatient"></span></p>
-          <p><strong>2- Diagnóstico:</strong> <span id="clinicalDocumentHd"></span></p>
-          <p><strong>3- Quadro Clínico:</strong> <span id="clinicalDocumentClinicalItem"></span> (EVA <span id="clinicalDocumentEva"></span>)</p>
-          <p><strong>4- Protocolo Proposto:</strong> <span id="clinicalDocumentProtocol"></span></p>
-          <p><strong>5- Evolução:</strong> Realizou <span id="clinicalDocumentSessions"></span> sessões de <span id="clinicalDocumentSessionStart"></span> a <span id="clinicalDocumentSessionEnd"></span>.<span id="clinicalDocumentEvolution"></span></p>
+          <p class="physio-report-narrative">O(A) paciente <strong id="clinicalDocumentPatient"></strong>, com diagnóstico clínico de <span id="clinicalDocumentHd"></span>, apresentou <span id="clinicalDocumentClinicalItem"></span>, com EVA <span id="clinicalDocumentEva"></span>. Foi proposto o protocolo de <span id="clinicalDocumentProtocol"></span>. Realizou <span id="clinicalDocumentSessions"></span> sessões entre <span id="clinicalDocumentSessionStart"></span> e <span id="clinicalDocumentSessionEnd"></span>.<span id="clinicalDocumentEvolution"></span></p>
           <p class="physio-closing">Sem mais.</p>
         </div>
         <div class="physio-signature">
@@ -549,15 +542,26 @@
         </section>
 
         <section class="admin-section" id="adminProfessionalsSection">
-          <h3>Profissionais</h3>
-          <p>Cadastre profissionais e vincule cada pessoa ao seu setor.</p>
-          <form id="therapistForm" class="inline-form">
-            <label>Nome completo<input name="name" required placeholder="Nome do profissional"></label>
-            <label>Setor<select name="profession" required><option>Médico</option><option>Fisioterapeuta</option><option>Pilates</option><option>RPG</option></select></label>
-            <label>Colunas da agenda<select name="agendaColumns" required><option value="4">4 colunas</option><option value="5">5 colunas</option></select></label>
-            <button class="primary" type="submit">Adicionar</button>
-          </form>
-          <div class="admin-list" id="adminTherapistList"></div>
+          <h3>Procedimentos e profissionais</h3>
+          <p>Crie as categorias da agenda e vincule cada profissional ao procedimento correto.</p>
+          <div class="admin-creation-block">
+            <h4>Novo procedimento</h4>
+            <form id="procedureForm" class="procedure-form">
+              <label>Nome do procedimento<input name="name" required maxlength="60" placeholder="Ex.: Acupuntura"></label>
+              <button class="secondary" type="submit">＋ Adicionar procedimento</button>
+            </form>
+            <div class="procedure-chips" id="adminProcedureList"></div>
+          </div>
+          <div class="admin-creation-block">
+            <h4>Novo profissional</h4>
+            <form id="therapistForm" class="professional-form">
+              <label>Nome completo<input name="name" required placeholder="Nome do profissional"></label>
+              <label>Procedimento<select name="procedure" id="professionalProcedure" required></select></label>
+              <label>Colunas da agenda<select name="agendaColumns" required><option value="3">3 colunas</option><option value="4" selected>4 colunas</option><option value="5">5 colunas</option><option value="6">6 colunas</option></select></label>
+              <button class="primary" type="submit">＋ Adicionar profissional</button>
+            </form>
+          </div>
+          <div class="admin-list professional-admin-list" id="adminTherapistList"></div>
         </section>
         <section class="admin-section" id="adminUsersSection">
           <h3>Usuários e cargos</h3>
@@ -618,7 +622,7 @@
       </div>
     </div>
   </section>
-  <script type="module" src="script.js?v=20261119-01"></script>
+  <script type="module" src="script.js?v=20261127-02"></script>
 <!-- publicação: calendário sem semana excedente 2026-11-10-04 -->
 </body>
 </html>
