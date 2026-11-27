@@ -1293,16 +1293,20 @@ document.querySelector('#downloadStartupSetup').addEventListener('click',downloa
 const adminDialog=document.querySelector('#adminDialog');
 document.querySelector('#adminModeToggle').addEventListener('click',()=>applyAdminPreviewMode(adminFunctionsEnabled));
 document.querySelector('#adminPreviewButton').addEventListener('click',()=>applyAdminPreviewMode(adminFunctionsEnabled));
+function setAdminTab(tab='professionals'){
+ const target=tab==='users'?'users':'professionals';
+ document.querySelectorAll('[data-admin-tab]').forEach(button=>{const active=button.dataset.adminTab===target;button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active))});
+ document.querySelectorAll('[data-admin-panel]').forEach(panel=>{panel.hidden=panel.dataset.adminPanel!==target});
+}
+document.querySelectorAll('[data-admin-tab]').forEach(button=>button.addEventListener('click',()=>setAdminTab(button.dataset.adminTab)));
 document.querySelectorAll('[data-admin-open]').forEach(button=>button.addEventListener('click',()=>{
  const action=button.dataset.adminOpen;
  if(action==='portals'){switchPage('autorizacoes');showToast('Use “Adicionar portal” para cadastrar um novo acesso.');return}
- adminDialog.showModal();
- adminDialog.scrollTop=0;
- if(action==='users'||action==='permissions')setTimeout(()=>document.querySelector('#adminUsersSection')?.scrollIntoView({behavior:'smooth',block:'start'}),60);
- else if(action==='professionals')setTimeout(()=>document.querySelector('#adminProfessionalsSection')?.scrollIntoView({behavior:'smooth',block:'start'}),60);
+ setAdminTab(action==='users'||action==='permissions'?'users':'professionals');
+ adminDialog.showModal();adminDialog.scrollTop=0;
  if(action==='permissions')showToast('Selecione o cargo desejado para cada usuário.');
 }));
-document.querySelector('#sidebarAddProfessional').addEventListener('click',()=>adminDialog.showModal());
+document.querySelector('#sidebarAddProfessional').addEventListener('click',()=>{setAdminTab('professionals');adminDialog.showModal()});
 document.querySelector('#closeAdmin').addEventListener('click',()=>adminDialog.close());
 document.querySelectorAll('#generateDemoSchedule,#generateDemoSchedulePage').forEach(button=>button.addEventListener('click',generateDemoSchedule));
 document.querySelectorAll('#clearAllSchedules,#clearAllSchedulesPage').forEach(button=>button.addEventListener('click',clearAllSchedules));
