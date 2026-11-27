@@ -17,7 +17,7 @@
   <link rel="apple-touch-icon" href="assets/apflow-app-icon.svg?v=20261112-01">
   <link rel="stylesheet" href="styles.css?v=20261112-01">
   <link rel="stylesheet" href="login.css?v=20261111-01">
-  <link rel="stylesheet" href="app-pages.css?v=20261127-02">
+  <link rel="stylesheet" href="app-pages.css?v=20261127-03">
   <link rel="stylesheet" href="icons.css">
 </head>
 <body>
@@ -457,11 +457,15 @@
         <label class="full clinical-evolution-field">
           <span class="clinical-evolution-heading"><span>EVOLUÇÃO</span><button class="secondary clinical-suggestion-trigger" type="button" id="openClinicalSuggestions">Sugestão de quadro clínico</button></span>
           <div class="clinical-evolution-composer">
-            <p>Realizou <strong id="editorEvolutionSessions">—</strong> sessões de <strong id="editorEvolutionStart">—</strong> a <strong id="editorEvolutionEnd">—</strong>.</p>
+            <p>Este conteúdo aparecerá depois do protocolo proposto.</p>
             <textarea name="evolution" rows="4" required placeholder="Descreva a evolução clínica do paciente"></textarea>
           </div>
         </label>
         <label>DATA DO RELATÓRIO<input name="reportDate" type="date" readonly></label>
+        <section class="clinical-live-preview full" aria-live="polite">
+          <span class="clinical-live-preview-label">PRÉVIA DO TEXTO FINAL</span>
+          <p>Paciente <strong id="editorPreviewPatient">&lt;nome&gt;</strong>, com diagnóstico clínico de <span id="editorPreviewHd">&lt;hd&gt;</span>, apresentou <span id="editorPreviewClinicalItem">&lt;quadro_clinico&gt;</span>, com EVA <span id="editorPreviewEva">&lt;eva&gt;</span>. Foi proposto o protocolo de <span id="editorPreviewProtocol">&lt;protocolo&gt;</span>, <span id="editorPreviewEvolution">&lt;evolucao&gt;</span>. Realizou <span id="editorPreviewSessions">&lt;numero_sessoes&gt;</span> sessões entre <span id="editorPreviewStart">&lt;data_inicio&gt;</span> e <span id="editorPreviewEnd">&lt;data_final&gt;</span>.</p>
+        </section>
       </div>
       <div class="dialog-actions"><button class="secondary" type="button" id="cancelClinicalReport">Cancelar</button><button class="secondary" type="button" id="saveClinicalDraft">Salvar rascunho</button><button class="primary" type="submit" id="finalizeClinicalReport" disabled>Finalizar relatório</button></div>
     </form>
@@ -506,7 +510,7 @@
           <h1>Relatório Fisioterapêutico</h1>
         </header>
         <div class="physio-report-body">
-          <p class="physio-report-narrative">O(A) paciente <strong id="clinicalDocumentPatient"></strong>, com diagnóstico clínico de <span id="clinicalDocumentHd"></span>, apresentou <span id="clinicalDocumentClinicalItem"></span>, com EVA <span id="clinicalDocumentEva"></span>. Foi proposto o protocolo de <span id="clinicalDocumentProtocol"></span>. Realizou <span id="clinicalDocumentSessions"></span> sessões entre <span id="clinicalDocumentSessionStart"></span> e <span id="clinicalDocumentSessionEnd"></span>.<span id="clinicalDocumentEvolution"></span></p>
+          <p class="physio-report-narrative">Paciente <strong id="clinicalDocumentPatient"></strong>, com diagnóstico clínico de <span id="clinicalDocumentHd"></span>, apresentou <span id="clinicalDocumentClinicalItem"></span>, com EVA <span id="clinicalDocumentEva"></span>. Foi proposto o protocolo de <span id="clinicalDocumentProtocol"></span>, <span id="clinicalDocumentEvolution"></span>. Realizou <span id="clinicalDocumentSessions"></span> sessões entre <span id="clinicalDocumentSessionStart"></span> e <span id="clinicalDocumentSessionEnd"></span>.</p>
           <p class="physio-closing">Sem mais.</p>
         </div>
         <div class="physio-signature">
@@ -622,7 +626,7 @@
       </div>
     </div>
   </section>
-  <script type="module" src="script.js?v=20261127-02"></script>
+  <script type="module" src="script.js?v=20261127-03"></script>
 <!-- publicação: calendário sem semana excedente 2026-11-10-04 -->
 </body>
 </html>
