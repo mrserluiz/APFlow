@@ -810,3 +810,8 @@ body.clinical-printing #clinicalPreviewDialog .clinical-document {
  .admin-tabs { flex-direction:column; }
  .admin-tab-panel .professional-form,.admin-tab-panel .procedure-form { grid-template-columns:1fr; }
 }
+
+.request-session-fields { display:grid; grid-template-columns:minmax(130px,.65fr) minmax(170px,1fr) minmax(170px,1fr); gap:12px; padding:12px; border:1px solid #d4e0e6; border-radius:8px; background:#f7fafb; }
+.request-session-fields label { min-width:0; }
+.request-session-fields input { width:100%; box-sizing:border-box; }
+@media (max-width:700px) { .request-session-fields { grid-template-columns:1fr; } }
