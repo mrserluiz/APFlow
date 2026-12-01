@@ -601,8 +601,11 @@
     </div>
   </dialog>
   <dialog id="professionalProfileDialog" aria-labelledby="professionalProfileTitle">
+    <div class="dialog-head"><h2 id="professionalProfileTitle">Ficha do profissional</h2><button type="button" class="icon-button" id="dismissProfessionalProfile" aria-label="Fechar ficha">×</button></div>
+    <nav aria-label="Seções da ficha" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px"><button type="button" class="primary" data-profile-section="0" aria-pressed="true">Cadastro</button><button type="button" class="secondary" data-profile-section="1" aria-pressed="false">Quadro de horários</button><button type="button" class="secondary" data-profile-section="2" aria-pressed="false">Férias e congressos</button><button type="button" class="secondary" data-profile-section="3" aria-pressed="false">Acerto financeiro</button><button type="button" class="secondary" data-profile-section="4" aria-pressed="false">Valores de contrato</button><button type="button" class="secondary" data-profile-section="5" aria-pressed="false">Código de consulta</button><button type="button" class="secondary" data-profile-section="6" aria-pressed="false">Propriedades</button><button type="button" class="secondary" data-profile-section="7" aria-pressed="false">Assinatura digital</button><button type="button" class="secondary" data-profile-section="8" aria-pressed="false">Observações gerais</button><button type="button" class="secondary" data-profile-section="9" aria-pressed="false">Propriedades rMobile</button><button type="button" class="secondary" data-profile-section="10" aria-pressed="false">Limites</button><button type="button" class="secondary" data-profile-section="11" aria-pressed="false">Perfil IA</button></nav>
+    <section id="futureProfessionalProfile" hidden><h3></h3><p>Esta seção está reservada para uma atualização futura. Nenhum dado é solicitado ou salvo aqui.</p></section>
     <form id="professionalProfileForm">
-      <div class="dialog-head"><h2 id="professionalProfileTitle">Ficha do profissional</h2></div>
+
       <div class="form-grid"><label class="full">Nome do profissional<input name="name" required maxlength="120"></label><label>Conselho<select name="council"><option value="">Selecione</option><option>CRM</option><option>CRAS</option><option>COREN</option><option>CRF</option><option>CRFA</option><option>CREFITO</option><option>CRN</option><option>CRO</option><option>CRP</option><option>OUT</option></select></label>
 <label>Número do conselho<input name="registrationNumber" maxlength="32"></label>
 <label>UF do conselho<select name="registrationState"><option value="">Selecione</option><option>AC</option><option>AL</option><option>AM</option><option>AP</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MG</option><option>MS</option><option>MT</option><option>PA</option><option>PB</option><option>PE</option><option>PI</option><option>PR</option><option>RJ</option><option>RN</option><option>RO</option><option>RR</option><option>RS</option><option>SC</option><option>SE</option><option>SP</option><option>TO</option></select></label>
@@ -662,7 +665,7 @@
       </div>
     </div>
   </section>
-  <script type="module" src="script.js?v=20261201-03"></script>
+  <script type="module" src="script.js?v=20261201-04"></script>
 <!-- publicação: calendário sem semana excedente 2026-11-10-04 -->
 <datalist id="reportProfessionalOptions"></datalist>
 </body>
