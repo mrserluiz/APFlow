@@ -512,7 +512,7 @@ function renderTherapists(){
  const adminList=document.querySelector('#adminTherapistList');const professionalCount=document.querySelector('#adminProfessionalCount');if(professionalCount)professionalCount.textContent=`${therapists.length} ${therapists.length===1?'profissional':'profissionais'}`;
  adminList.innerHTML=therapists.length?'':'<p class="empty-mini">Nenhum profissional cadastrado.</p>';
  therapists.forEach(person=>{
-  const row=document.createElement('div');row.className='admin-row';const currentColumns=agendaColumnCount(person);
+  const row=document.createElement('div');row.className='admin-row';row.dataset.professionalRow=person.id;const currentColumns=agendaColumnCount(person);
   row.innerHTML=`<div><strong>${person.name}</strong><small>${procedureName(person)}</small></div><label class="column-setting">Agenda <select aria-label="Colunas da agenda de ${person.name}">${[3,4,5,6].map(value=>`<option value="${value}" ${currentColumns===value?'selected':''}>${value} colunas</option>`).join('')}</select></label>`;
   const select=row.querySelector('select');select.addEventListener('change',async event=>{event.target.disabled=true;try{const payload={name:person.name,profession:person.profession||procedureName(person),scheduleGroup:procedureName(person),agendaColumns:Number(event.target.value),active:true,updatedAt:serverTimestamp()};await setDoc(doc(db,'profissionais',person.id),payload,{merge:true});showToast('Formato da agenda atualizado.')}catch(error){console.error(error);showToast('Não foi possível atualizar a agenda.')}finally{event.target.disabled=false}});const actions=document.createElement('div');actions.style.cssText='display:flex;flex-wrap:wrap;gap:6px';
   for(const [label,remove] of [['Abrir ficha',false],['Remover',true]]){
@@ -1211,8 +1211,21 @@ function connectProcedures(){
   procedures=[...defaultProcedures,...saved.filter(name=>!defaultProcedures.some(base=>base.toLocaleLowerCase('pt-BR')===name.toLocaleLowerCase('pt-BR')))];renderProcedures();renderTherapistCounts()
  },error=>{console.error(error);procedures=[...defaultProcedures];renderProcedures();renderTherapistCounts()})
 }
+let pendingProfessionalReveal=null;
+function revealSavedProfessional(){
+ if(!pendingProfessionalReveal)return false;
+ const row=[...document.querySelectorAll('[data-professional-row]')].find(item=>item.dataset.professionalRow===pendingProfessionalReveal);
+ if(!row)return false;
+ pendingProfessionalReveal=null;
+ row.scrollIntoView({block:'nearest'});
+ row.animate?.([{backgroundColor:'#d9eef9'},{backgroundColor:'transparent'}],{duration:2300});
+ return true;
+}
+function isHidroMarcos(person){
+ return procedureName(person)==='Hidroterapia'&&/^\s*(?:dr\.?\s+)?marcos\s*$/i.test(person.name);
+}
 function connectTherapists(){
- onSnapshot(query(collection(db,'profissionais'),orderBy('name')),snapshot=>{const saved=snapshot.docs.map(item=>{const data=item.data();return{id:item.id,...data,name:currentProfessionalName(data.name)}});const savedByName=new Map(saved.map(person=>[person.name.toLowerCase(),person]));const mergedIds=new Set();const defaultsMerged=defaultProfessionals.map(defaultPerson=>{const savedPerson=saved.find(person=>person.id===defaultPerson.id)||savedByName.get(defaultPerson.name.toLowerCase());if(!savedPerson)return defaultPerson;mergedIds.add(savedPerson.id);return{...defaultPerson,...savedPerson,scheduleGroup:savedPerson.scheduleGroup||defaultPerson.scheduleGroup,agendaColumns:savedPerson.agendaColumns||defaultPerson.agendaColumns,isDefault:false}});therapists=[...defaultsMerged,...saved.filter(person=>!mergedIds.has(person.id))].filter(person=>person.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));renderTherapists();render();connectAppointments()},error=>{console.error(error);therapists=[...defaultProfessionals];renderTherapists();showToast('Lista padrão carregada; Firebase indisponível.')});
+ onSnapshot(query(collection(db,'profissionais'),orderBy('name')),snapshot=>{const saved=snapshot.docs.map(item=>{const data=item.data();return{id:item.id,...data,name:currentProfessionalName(data.name)}});const savedByName=new Map(saved.map(person=>[person.name.toLowerCase(),person]));const mergedIds=new Set();const defaultsMerged=defaultProfessionals.map(defaultPerson=>{const marcos=defaultPerson.id==='hidro-marcos';const matches=marcos?saved.filter(isHidroMarcos):[];const savedPerson=(marcos?matches.find(person=>person.active!==false&&person.id!=='hidro-marcos'):null)||saved.find(person=>person.id===defaultPerson.id)||matches[0]||savedByName.get(defaultPerson.name.toLowerCase());matches.forEach(person=>mergedIds.add(person.id));if(!savedPerson)return defaultPerson;mergedIds.add(savedPerson.id);return{...defaultPerson,...savedPerson,scheduleGroup:savedPerson.scheduleGroup||defaultPerson.scheduleGroup,agendaColumns:savedPerson.agendaColumns||defaultPerson.agendaColumns,isDefault:false}});therapists=[...defaultsMerged,...saved.filter(person=>!mergedIds.has(person.id))].filter(person=>person.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));renderTherapists();revealSavedProfessional();render();connectAppointments()},error=>{console.error(error);therapists=[...defaultProfessionals];renderTherapists();showToast('Lista padrão carregada; Firebase indisponível.')});
 }
 function openAdminAccessDialog(uid,user){
  const form=document.querySelector('#adminAccessForm');form.reset();
@@ -1377,7 +1390,7 @@ document.querySelector('#therapistForm').addEventListener('submit',async event=>
  if(!name||!procedure){showToast('Informe o nome e escolha um procedimento.');return}
  if(/[<>"&]/.test(name)){showToast('O nome contém caracteres inválidos.');return}
  if(therapists.some(item=>item.name.toLocaleLowerCase('pt-BR')===name.toLocaleLowerCase('pt-BR'))){showToast('Este profissional já está cadastrado.');return}
- button.disabled=true;try{await addDoc(collection(db,'profissionais'),{name,profession:procedure,scheduleGroup:procedure,agendaColumns,active:true,createdAt:serverTimestamp(),createdBy:auth.currentUser.uid});form.reset();form.elements.agendaColumns.value='4';renderProcedures();showToast(`${name} adicionado a ${procedure}.`)}catch(error){console.error(error);showToast(String(error.code).includes('permission-denied')?'O Firebase bloqueou o cadastro. Confira se a conta tem cargo Admin.':String(error.code).includes('unavailable')?'Firebase indisponível. Tente novamente quando a conexão voltar.':'Não foi possível adicionar o profissional.')}finally{button.disabled=false}
+ button.disabled=true;try{const created=await addDoc(collection(db,'profissionais'),{name,profession:procedure,scheduleGroup:procedure,agendaColumns,active:true,createdAt:serverTimestamp(),createdBy:auth.currentUser.uid});form.reset();form.elements.agendaColumns.value='4';renderProcedures();pendingProfessionalReveal=created.id;const listed=revealSavedProfessional();showToast(listed?`${name} adicionado a ${procedure}.`:`${name} salvo no Firebase. Aguardando atualização da lista.`)}catch(error){console.error(error);showToast(String(error.code).includes('permission-denied')?'O Firebase bloqueou o cadastro. Confira se a conta tem cargo Admin.':String(error.code).includes('unavailable')?'Firebase indisponível. Tente novamente quando a conexão voltar.':'Não foi possível adicionar o profissional.')}finally{button.disabled=false}
 });
 
 let openProfessionalProfile=()=>showToast('Atualize a página para abrir a ficha.');
