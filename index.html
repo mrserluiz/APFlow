@@ -589,6 +589,7 @@
               <button class="primary" type="submit">＋ Adicionar profissional</button>
             </form>
           </div>
+          <datalist id="medicalSpecialties"><option value="Acupuntura"></option><option value="Alergia e imunologia"></option><option value="Anestesiologia"></option><option value="Angiologia"></option><option value="Cardiologia"></option><option value="Cirurgia cardiovascular"></option><option value="Cirurgia da mão"></option><option value="Cirurgia de cabeça e pescoço"></option><option value="Cirurgia do aparelho digestivo"></option><option value="Cirurgia geral"></option><option value="Cirurgia oncológica"></option><option value="Cirurgia pediátrica"></option><option value="Cirurgia plástica"></option><option value="Cirurgia torácica"></option><option value="Cirurgia vascular"></option><option value="Clínica médica"></option><option value="Coloproctologia"></option><option value="Dermatologia"></option><option value="Endocrinologia e metabologia"></option><option value="Ortopedia"></option></datalist>
           <div class="admin-list professional-admin-list" id="adminTherapistList"></div>
         </section>
         <section class="admin-section admin-tab-panel" id="adminUsersSection" data-admin-panel="users" hidden>
@@ -598,6 +599,17 @@
         </section>
       </div>
     </div>
+  </dialog>
+  <dialog id="professionalProfileDialog" aria-labelledby="professionalProfileTitle">
+    <form id="professionalProfileForm">
+      <div class="dialog-head"><h2 id="professionalProfileTitle">Ficha do profissional</h2></div>
+      <div class="form-grid"><label class="full">Nome do profissional<input name="name" required maxlength="120"></label><label>Conselho<select name="council"><option value="">Selecione</option><option>CRM</option><option>CRAS</option><option>COREN</option><option>CRF</option><option>CRFA</option><option>CREFITO</option><option>CRN</option><option>CRO</option><option>CRP</option><option>OUT</option></select></label>
+<label>Número do conselho<input name="registrationNumber" maxlength="32"></label>
+<label>UF do conselho<select name="registrationState"><option value="">Selecione</option><option>AC</option><option>AL</option><option>AM</option><option>AP</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MG</option><option>MS</option><option>MT</option><option>PA</option><option>PB</option><option>PE</option><option>PI</option><option>PR</option><option>RJ</option><option>RN</option><option>RO</option><option>RR</option><option>RS</option><option>SC</option><option>SE</option><option>SP</option><option>TO</option></select></label>
+<label class="full">Especialidade principal<input name="specialty" list="medicalSpecialties" maxlength="100" placeholder="Ex.: Ortopedia" autocomplete="off"></label>
+<label class="full">Especialidade secundária<input name="secondarySpecialty" list="medicalSpecialties" maxlength="100" autocomplete="off"></label></div>
+      <div class="dialog-actions"><button type="button" class="secondary" id="closeProfessionalProfile">Cancelar</button><button type="submit" class="primary">Salvar ficha</button></div>
+    </form>
   </dialog>
   <dialog id="adminAccessDialog" class="admin-access-dialog">
     <form id="adminAccessForm">
@@ -650,7 +662,7 @@
       </div>
     </div>
   </section>
-  <script type="module" src="script.js?v=20261201-02"></script>
+  <script type="module" src="script.js?v=20261201-03"></script>
 <!-- publicação: calendário sem semana excedente 2026-11-10-04 -->
 <datalist id="reportProfessionalOptions"></datalist>
 </body>
