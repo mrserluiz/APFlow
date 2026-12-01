@@ -257,11 +257,11 @@ document.querySelector('#reportReminderButton')?.addEventListener('click',toggle
 function render(){
  const normalize=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
  const suggestions=document.querySelector('#reportProfessionalOptions');
- if(suggestions){suggestions.replaceChildren(...[...new Set([...therapists.map(p=>p.name),...reports.map(r=>currentProfessionalName(r.therapist))].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(name=>new Option(name,name)))}
+ if(suggestions){suggestions.replaceChildren(...[...new Set([...therapists.map(professionalDisplayName),...reports.map(r=>currentProfessionalName(r.therapist))].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(name=>new Option(name,name)))}
  const professionalSearch=new Map([...document.querySelectorAll('[data-report-professional]')].map(input=>[input.dataset.reportProfessional,normalize(input.value)]));
  Object.values(lists).forEach(list=>list.innerHTML='');
  const term=filters.search.value.trim().toLowerCase();const compactTerm=term.replace(/\D/g,'');
- const visible=reports.filter(r=>{const birthBr=r.birthDate?r.birthDate.split('-').reverse().join('/'):'';const textFields=[r.patient,r.code,r.birthDate,birthBr,r.phone,r.cpf,r.rg,r.insuranceCard].filter(Boolean).map(value=>String(value).toLowerCase());const textMatch=!term||textFields.some(value=>value.includes(term));const digitMatch=compactTerm&&textFields.some(value=>value.replace(/\D/g,'').includes(compactTerm));return [r.therapist,currentProfessionalName(r.therapist),therapists.find(p=>professionalStoredNames(p.name).includes(r.therapist))?.name].some(name=>normalize(name).includes(professionalSearch.get(r.status)||''))&&(textMatch||digitMatch)&&(!filters.therapist.value||r.therapist===filters.therapist.value)&&(!filters.agreement.value||r.agreement===filters.agreement.value)});
+ const visible=reports.filter(r=>{const birthBr=r.birthDate?r.birthDate.split('-').reverse().join('/'):'';const textFields=[r.patient,r.code,r.birthDate,birthBr,r.phone,r.cpf,r.rg,r.insuranceCard].filter(Boolean).map(value=>String(value).toLowerCase());const textMatch=!term||textFields.some(value=>value.includes(term));const digitMatch=compactTerm&&textFields.some(value=>value.replace(/\D/g,'').includes(compactTerm));return [r.therapist,currentProfessionalName(r.therapist),therapists.find(p=>professionalStoredNames(p.name).includes(r.therapist))?.name,professionalDisplayName(therapists.find(p=>professionalStoredNames(p.name).includes(r.therapist)))].some(name=>normalize(name).includes(professionalSearch.get(r.status)||''))&&(textMatch||digitMatch)&&(!filters.therapist.value||r.therapist===filters.therapist.value)&&(!filters.agreement.value||r.agreement===filters.agreement.value)});
  visible.filter(r=>lists[r.status]).forEach(r=>{
    const card=document.createElement('article'); card.className='report-card'; card.style.setProperty('--accent',colors[r.status]);
    card.innerHTML=`<div class="card-top"><div><h3>${r.patient}</h3><span class="code">Nº ${r.code}</span></div><span class="due ${r.due<='18/09/2026'?'urgent':''}">${r.due}</span></div><p>${r.agreement} • ${r.purpose}</p><div class="card-footer"><span class="badge">${labels[r.status]}</span><span class="therapist">${r.therapist}</span></div>`;
@@ -495,14 +495,15 @@ function renderTherapistCounts(){
   section.append(summary,list);root.append(section)
  });
 }
-function appendProfessionalLink(list,person){const link=document.createElement('button');link.type='button';link.className='professional-link';link.innerHTML=`<span>${person.name}</span><b>›</b>`;link.addEventListener('click',()=>openProfessionalAgenda(person.name));list.append(link)}
+function professionalDisplayName(person){return person?.alias?.trim()||person?.name||""}
+function appendProfessionalLink(list,person){const link=document.createElement('button');link.type='button';link.className='professional-link';link.innerHTML=`<span></span><b>›</b>`;link.querySelector("span").textContent=professionalDisplayName(person);link.title=person.name;link.addEventListener('click',()=>openProfessionalAgenda(person.name));list.append(link)}
 function agendaColumnCount(person){return Math.min(6,Math.max(3,Number(person?.agendaColumns)||4))}
 function renderTherapists(){
  const filter=document.querySelector('#therapistFilter');const request=document.querySelector('#requestTherapist');const agenda=document.querySelector('#agendaProfessional');
  const selectedFilter=filter.value;const selectedRequest=request.value;const selectedAgenda=agenda.value;
- filter.innerHTML='<option value="">Todas</option>'+therapists.map(t=>`<option>${t.name}</option>`).join('');
- request.innerHTML='<option value="">Selecione</option>'+therapists.map(t=>`<option>${t.name}</option>`).join('');
- agenda.innerHTML='<option value="">Todos os profissionais</option>'+therapists.map(t=>`<option>${t.name}</option>`).join('');
+ filter.replaceChildren(new Option('Todas',''),...therapists.map(t=>{const option=new Option(professionalDisplayName(t),t.name);option.title=t.name;return option;}));
+ request.replaceChildren(new Option('Selecione',''),...therapists.map(t=>{const option=new Option(professionalDisplayName(t),t.name);option.title=t.name;return option;}));
+ agenda.replaceChildren(new Option('Todos os profissionais',''),...therapists.map(t=>{const option=new Option(professionalDisplayName(t),t.name);option.title=t.name;return option;}));
  if(therapists.some(t=>t.name===selectedFilter))filter.value=selectedFilter;if(therapists.some(t=>t.name===selectedRequest))request.value=selectedRequest;if(therapists.some(t=>t.name===selectedAgenda))agenda.value=selectedAgenda;
  renderProcedures();renderTherapistCounts();
  const adminList=document.querySelector('#adminTherapistList');const professionalCount=document.querySelector('#adminProfessionalCount');if(professionalCount)professionalCount.textContent=`${therapists.length} ${therapists.length===1?'profissional':'profissionais'}`;
@@ -1423,7 +1424,7 @@ if(professionalProfileDialog){
   });
  });
  let privateReady=false, profileLoad=0, savingProfile=false;
- const privateKeys=["birthDate","address","district","zip","phone0","phone1","phone2","phone3","alias","cpf","cbo","newCbo","email1","email2","responsible","specialtyCode","folder","pepSpecialty","notes"];
+ const privateKeys=["birthDate","address","district","zip","phone0","phone1","phone2","phone3","cpf","cbo","newCbo","email1","email2","responsible","specialtyCode","folder","pepSpecialty","notes"];
  const subButtons=[...professionalProfileDialog.querySelectorAll('[data-profile-subsection]')];
  function showSub(index){
   subButtons.forEach((button,i)=>{button.className=i===index?'primary':'secondary';button.setAttribute('aria-pressed',String(i===index))});
@@ -1443,7 +1444,7 @@ if(professionalProfileDialog){
  }
  sections.forEach((button,index)=>button.onclick=()=>selectProfileSection(index));
  professionalProfileDialog.querySelector('#dismissProfessionalProfile')?.addEventListener('click',()=>professionalProfileDialog.close());
- const keys=['name','council','registrationNumber','registrationState','specialty','secondarySpecialty'];
+ const keys=['name','alias','council','registrationNumber','registrationState','specialty','secondarySpecialty'];
  openProfessionalProfile=async person=>{
   if(!currentUserIsAdmin||!adminFunctionsEnabled||savingProfile)return;
   const request=++profileLoad;
@@ -1462,6 +1463,7 @@ if(professionalProfileDialog){
    const snapshot=await getDoc(doc(db,'fichasProfissionais',person.id));
    if(request!==profileLoad||!professionalProfileDialog.open)return;
    const privateData=snapshot.data()||{};
+   if(person.alias==null&&!profileForm.elements.alias.value)profileForm.elements.alias.value=privateData.alias||"";
    privateKeys.forEach(key=>{profileForm.elements[key].value=privateData[key]||'';profileForm.elements[key].disabled=false});
    privateReady=true;message.hidden=true;
   }catch(error){
