@@ -1378,6 +1378,17 @@ const professionalProfileDialog=document.querySelector('#professionalProfileDial
 if(professionalProfileDialog){
  const profileForm=document.querySelector('#professionalProfileForm');
  let profileId=null;
+ let privateReady=false, profileLoad=0, savingProfile=false;
+ const privateKeys=["birthDate","address","district","zip","phone0","phone1","phone2","phone3","alias","cpf","cbo","newCbo","email1","email2","responsible","specialtyCode","folder","pepSpecialty","notes"];
+ const subButtons=[...professionalProfileDialog.querySelectorAll('[data-profile-subsection]')];
+ function showSub(index){
+  subButtons.forEach((button,i)=>{button.className=i===index?'primary':'secondary';button.setAttribute('aria-pressed',String(i===index))});
+  professionalProfileDialog.querySelector('#professionalSubpanel h3').textContent=subButtons[index].textContent;
+  professionalProfileDialog.querySelector('#professionalProperties').hidden=index!==0;
+  professionalProfileDialog.querySelector('#professionalNotes').hidden=index!==2;
+  professionalProfileDialog.querySelector('#professionalSubFuture').hidden=index===0||index===2;
+ }
+ subButtons.forEach((button,i)=>button.onclick=()=>showSub(i));
  const sections=[...professionalProfileDialog.querySelectorAll('[data-profile-section]')];
  const future=professionalProfileDialog.querySelector('#futureProfessionalProfile');
  function selectProfileSection(index){
@@ -1389,12 +1400,29 @@ if(professionalProfileDialog){
  sections.forEach((button,index)=>button.onclick=()=>selectProfileSection(index));
  professionalProfileDialog.querySelector('#dismissProfessionalProfile')?.addEventListener('click',()=>professionalProfileDialog.close());
  const keys=['name','council','registrationNumber','registrationState','specialty','secondarySpecialty'];
- openProfessionalProfile=person=>{
+ openProfessionalProfile=async person=>{
+  if(!currentUserIsAdmin||!adminFunctionsEnabled||savingProfile)return;
+  const request=++profileLoad;
+  privateReady=false;
+  const message=professionalProfileDialog.querySelector('#professionalPrivateStatus');
+  message.hidden=false;message.textContent='Carregando dados restritos…';
   profileId=person.id;
   profileForm.reset();
   selectProfileSection(0);
   keys.forEach(key=>profileForm.elements[key].value=person[key]||'');
+  profileForm.elements.profileCode.value=person.id;
+  showSub(0);
+  privateKeys.forEach(key=>profileForm.elements[key].disabled=true);
   professionalProfileDialog.showModal();
+  try{
+   const snapshot=await getDoc(doc(db,'fichasProfissionais',person.id));
+   if(request!==profileLoad||!professionalProfileDialog.open)return;
+   const privateData=snapshot.data()||{};
+   privateKeys.forEach(key=>{profileForm.elements[key].value=privateData[key]||'';profileForm.elements[key].disabled=false});
+   privateReady=true;message.hidden=true;
+  }catch(error){
+   if(request===profileLoad)message.textContent='Os campos restritos estão indisponíveis. Confira as regras do Firestore.'; 
+  }
  };
  document.querySelector('#closeProfessionalProfile').onclick=()=>professionalProfileDialog.close();
  profileForm.addEventListener('submit',async event=>{
@@ -1404,11 +1432,14 @@ if(professionalProfileDialog){
   if(!person)return;
   const data=Object.fromEntries(keys.map(key=>[key,profileForm.elements[key].value.trim()]));
   if(!data.name||/[<>"&]/.test(data.name)||therapists.some(p=>p.id!==person.id&&professionalStoredNames(p.name).some(old=>old.toLowerCase()===data.name.toLowerCase()))){showToast('Informe um nome válido que não esteja em uso.');return}
-  const button=event.submitter;button.disabled=true;
+  const button=event.submitter;if(savingProfile)return;savingProfile=true;button.disabled=true;
   try{
-   await setDoc(doc(db,'profissionais',person.id),{profession:person.profession||procedureName(person),scheduleGroup:procedureName(person),agendaColumns:agendaColumnCount(person),...data,previousNames:[...new Set([...(person.previousNames||[]),person.name])],updatedAt:serverTimestamp()},{merge:true});
+   const batch=writeBatch(db);
+   batch.set(doc(db,'profissionais',person.id),{profession:person.profession||procedureName(person),scheduleGroup:procedureName(person),agendaColumns:agendaColumnCount(person),...data,previousNames:[...new Set([...(person.previousNames||[]),person.name])],updatedAt:serverTimestamp()},{merge:true});
+   if(privateReady)batch.set(doc(db,'fichasProfissionais',person.id),Object.fromEntries(privateKeys.map(key=>[key,profileForm.elements[key].value.trim()])),{merge:true});
+   await batch.commit();
    professionalProfileDialog.close();showToast('Ficha salva.');
-  }catch(error){console.error(error);showToast('Não foi possível salvar a ficha.');}finally{button.disabled=false}
+  }catch(error){console.error(error);showToast('Não foi possível salvar a ficha.');}finally{savingProfile=false;button.disabled=false}
  });
 }
 
