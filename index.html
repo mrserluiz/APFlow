@@ -601,19 +601,36 @@
     </div>
   </dialog>
   <dialog id="professionalProfileDialog" aria-labelledby="professionalProfileTitle">
-    <div class="dialog-head"><h2 id="professionalProfileTitle">Ficha do profissional</h2><button type="button" class="icon-button" id="dismissProfessionalProfile" aria-label="Fechar ficha">×</button></div>
-    <nav aria-label="Seções da ficha" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px"><button type="button" class="primary" data-profile-section="0" aria-pressed="true">Cadastro</button><button type="button" class="secondary" data-profile-section="1" aria-pressed="false">Quadro de horários</button><button type="button" class="secondary" data-profile-section="2" aria-pressed="false">Férias e congressos</button><button type="button" class="secondary" data-profile-section="3" aria-pressed="false">Acerto financeiro</button><button type="button" class="secondary" data-profile-section="4" aria-pressed="false">Valores de contrato</button><button type="button" class="secondary" data-profile-section="5" aria-pressed="false">Código de consulta</button><button type="button" class="secondary" data-profile-section="6" aria-pressed="false">Propriedades</button><button type="button" class="secondary" data-profile-section="7" aria-pressed="false">Assinatura digital</button><button type="button" class="secondary" data-profile-section="8" aria-pressed="false">Observações gerais</button><button type="button" class="secondary" data-profile-section="9" aria-pressed="false">Propriedades rMobile</button><button type="button" class="secondary" data-profile-section="10" aria-pressed="false">Limites</button><button type="button" class="secondary" data-profile-section="11" aria-pressed="false">Perfil IA</button></nav>
-    <section id="futureProfessionalProfile" hidden><h3></h3><p>Esta seção está reservada para uma atualização futura. Nenhum dado é solicitado ou salvo aqui.</p></section>
-    <form id="professionalProfileForm">
-
-      <div class="form-grid"><label class="full">Nome do profissional<input name="name" required maxlength="120"></label><label>Conselho<select name="council"><option value="">Selecione</option><option>CRM</option><option>CRAS</option><option>COREN</option><option>CRF</option><option>CRFA</option><option>CREFITO</option><option>CRN</option><option>CRO</option><option>CRP</option><option>OUT</option></select></label>
-<label>Número do conselho<input name="registrationNumber" maxlength="32"></label>
-<label>UF do conselho<select name="registrationState"><option value="">Selecione</option><option>AC</option><option>AL</option><option>AM</option><option>AP</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MG</option><option>MS</option><option>MT</option><option>PA</option><option>PB</option><option>PE</option><option>PI</option><option>PR</option><option>RJ</option><option>RN</option><option>RO</option><option>RR</option><option>RS</option><option>SC</option><option>SE</option><option>SP</option><option>TO</option></select></label>
-<label class="full">Especialidade principal<input name="specialty" list="medicalSpecialties" maxlength="100" placeholder="Ex.: Ortopedia" autocomplete="off"></label>
-<label class="full">Especialidade secundária<input name="secondarySpecialty" list="medicalSpecialties" maxlength="100" autocomplete="off"></label></div>
-      <div class="dialog-actions"><button type="button" class="secondary" id="closeProfessionalProfile">Cancelar</button><button type="submit" class="primary">Salvar ficha</button></div>
-    </form>
-  </dialog>
+<style>
+#professionalProfileDialog{width:min(1100px,96vw);max-width:96vw;box-sizing:border-box;padding:clamp(14px,2vw,24px);border:1px solid #bed0dc;border-radius:14px}
+.pp-layout{display:grid;grid-template-columns:175px minmax(0,1fr);gap:16px}
+.pp-nav,.pp-subnav{display:flex;gap:7px;flex-wrap:wrap}
+.pp-nav{flex-direction:column;align-self:start;padding:10px;background:#eef4f7;border-radius:9px}
+.pp-content,.pp-panel{min-width:0}
+.pp-panel{padding:12px;border:1px solid #d1dce4;border-radius:9px;margin-top:8px}
+.pp-row{display:grid;grid-template-columns:var(--tracks);gap:8px;margin-bottom:8px}
+.pp-row label{min-width:0}
+.pp-row input,.pp-row select,.pp-panel textarea{width:100%;min-width:0;box-sizing:border-box}
+#professionalProfileDialog [hidden]{display:none!important}
+@media(max-width:720px){.pp-layout{grid-template-columns:1fr}.pp-nav{flex-direction:row}.pp-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div class="dialog-head"><h2 id="professionalProfileTitle">Ficha do profissional</h2><button type="button" class="icon-button" id="dismissProfessionalProfile" aria-label="Fechar ficha">×</button></div>
+<div class="pp-layout"><nav class="pp-nav" aria-label="Menu da ficha"><button type="button" class="primary" data-profile-section="0" aria-pressed="true">Cadastro</button><button type="button" class="secondary" data-profile-section="1" aria-pressed="false">Quadro de horários</button><button type="button" class="secondary" data-profile-section="2" aria-pressed="false">Férias e congressos</button><button type="button" class="secondary" data-profile-section="3" aria-pressed="false">Acerto financeiro</button><button type="button" class="secondary" data-profile-section="4" aria-pressed="false">Valores de contrato</button><button type="button" class="secondary" data-profile-section="5" aria-pressed="false">Código de consulta</button></nav>
+<div class="pp-content"><section id="futureProfessionalProfile" class="pp-panel" hidden><h3></h3><p>Área reservada para uma atualização futura.</p></section>
+<form id="professionalProfileForm">
+<p id="professionalPrivateStatus" role="status" hidden></p>
+<div class="pp-panel">
+<div class="pp-row" style="--tracks:0.8fr 2.4fr 1fr 1fr 1.2fr"><label>Código<input name="profileCode" readonly></label><label>Nome do profissional<input name="name" required maxlength="120"></label><label>Conselho<select name="council"><option value="">Selecione</option><option>CRM</option><option>CRAS</option><option>COREN</option><option>CRF</option><option>CRFA</option><option>CREFITO</option><option>CRN</option><option>CRO</option><option>CRP</option><option>OUT</option></select></label><label>Número do conselho<input name="registrationNumber" maxlength="32"></label><label>Data de nascimento<input name="birthDate" type="date" maxlength="150"></label></div>
+<div class="pp-row" style="--tracks:3fr 1.8fr 1fr"><label>Endereço<input name="address" type="text" maxlength="150"></label><label>Bairro<input name="district" type="text" maxlength="150"></label><label>CEP<input name="zip" type="text" maxlength="150"></label></div>
+<div class="pp-row" style="--tracks:repeat(4,minmax(0,1fr))"><label>Telefone 1<input name="phone0" type="tel" maxlength="150"></label><label>Telefone 2<input name="phone1" type="tel" maxlength="150"></label><label>Telefone 3<input name="phone2" type="tel" maxlength="150"></label><label>Telefone 4<input name="phone3" type="tel" maxlength="150"></label></div>
+<div class="pp-row" style="--tracks:2fr 1.4fr 1fr 1fr 1fr"><label>Pseudônimo<input name="alias" type="text" maxlength="150"></label><label>CPF<input name="cpf" type="text" maxlength="150"></label><label>CBO (V3.02)<input name="cbo" type="text" maxlength="150"></label><label>CBO novo<input name="newCbo" type="text" maxlength="150"></label><label>UF do conselho<select name="registrationState"><option value="">Selecione</option><option>AC</option><option>AL</option><option>AM</option><option>AP</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MG</option><option>MS</option><option>MT</option><option>PA</option><option>PB</option><option>PE</option><option>PI</option><option>PR</option><option>RJ</option><option>RN</option><option>RO</option><option>RR</option><option>RS</option><option>SC</option><option>SE</option><option>SP</option><option>TO</option></select></label></div>
+<div class="pp-row" style="--tracks:1fr 1fr"><label>E-mail 1<input name="email1" type="email" maxlength="150"></label><label>E-mail 2<input name="email2" type="email" maxlength="150"></label></div>
+<div class="pp-row" style="--tracks:1fr 1fr"><label>Especialidade principal<input name="specialty" list="medicalSpecialties" maxlength="100" placeholder="Ex.: Ortopedia" autocomplete="off"></label><label>Especialidade secundária<input name="secondarySpecialty" list="medicalSpecialties" maxlength="100" autocomplete="off"></label></div>
+</div>
+<nav class="pp-subnav" aria-label="Áreas complementares"><button type="button" class="secondary" data-profile-subsection="6" aria-pressed="false">Propriedades</button><button type="button" class="secondary" data-profile-subsection="7" aria-pressed="false">Assinatura digital</button><button type="button" class="secondary" data-profile-subsection="8" aria-pressed="false">Observações gerais</button><button type="button" class="secondary" data-profile-subsection="9" aria-pressed="false">Propriedades rMobile</button><button type="button" class="secondary" data-profile-subsection="10" aria-pressed="false">Limites</button><button type="button" class="secondary" data-profile-subsection="11" aria-pressed="false">Perfil IA</button></nav>
+<section class="pp-panel" id="professionalSubpanel"><h3>Propriedades</h3><div id="professionalProperties"><p>Dados administrativos; estas preferências ainda não alteram a agenda ou o prontuário.</p><div class="pp-row" style="--tracks:repeat(4,minmax(0,1fr))"><label>Médico responsável<input name="responsible" type="text" maxlength="150"></label><label>Código da especialidade<input name="specialtyCode" type="text" maxlength="150"></label><label>Pasta<input name="folder" type="text" maxlength="150"></label><label>Especialidade PEP<input name="pepSpecialty" type="text" maxlength="150"></label></div></div><label id="professionalNotes" hidden>Observações gerais<textarea name="notes" rows="4" maxlength="4000"></textarea></label><p id="professionalSubFuture" hidden>Área reservada para uma atualização futura.</p></section>
+<div class="dialog-actions"><button type="button" class="secondary" id="closeProfessionalProfile">Cancelar</button><button type="submit" class="primary">Salvar ficha</button></div>
+</form></div></div></dialog>
   <dialog id="adminAccessDialog" class="admin-access-dialog">
     <form id="adminAccessForm">
       <div class="dialog-head">
@@ -665,7 +682,7 @@
       </div>
     </div>
   </section>
-  <script type="module" src="script.js?v=20261201-04"></script>
+  <script type="module" src="script.js?v=20261201-05"></script>
 <!-- publicação: calendário sem semana excedente 2026-11-10-04 -->
 <datalist id="reportProfessionalOptions"></datalist>
 </body>
