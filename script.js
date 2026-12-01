@@ -69,7 +69,8 @@ const professionalNameAliases={
 function currentProfessionalName(name){return professionalNameAliases[name]||name}
 function professionalStoredNames(name){
  const legacy=Object.entries(professionalNameAliases).filter(([,current])=>current===name).map(([old])=>old);
- return[name,...legacy]
+ const previous=therapists.find(person=>person.name===name)?.previousNames||[];
+ return [...new Set([name,...legacy,...previous,...previous.flatMap(old=>Object.keys(professionalNameAliases).filter(key=>professionalNameAliases[key]===old))])]
 }
 let selectedDate=new Date();
 let calendarMonth=new Date(selectedDate.getFullYear(),selectedDate.getMonth(),1);
@@ -255,10 +256,12 @@ document.querySelector('#reportReminderButton')?.addEventListener('click',toggle
 
 function render(){
  const normalize=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ const suggestions=document.querySelector('#reportProfessionalOptions');
+ if(suggestions){suggestions.replaceChildren(...[...new Set([...therapists.map(p=>p.name),...reports.map(r=>currentProfessionalName(r.therapist))].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(name=>new Option(name,name)))}
  const professionalSearch=new Map([...document.querySelectorAll('[data-report-professional]')].map(input=>[input.dataset.reportProfessional,normalize(input.value)]));
  Object.values(lists).forEach(list=>list.innerHTML='');
  const term=filters.search.value.trim().toLowerCase();const compactTerm=term.replace(/\D/g,'');
- const visible=reports.filter(r=>{const birthBr=r.birthDate?r.birthDate.split('-').reverse().join('/'):'';const textFields=[r.patient,r.code,r.birthDate,birthBr,r.phone,r.cpf,r.rg,r.insuranceCard].filter(Boolean).map(value=>String(value).toLowerCase());const textMatch=!term||textFields.some(value=>value.includes(term));const digitMatch=compactTerm&&textFields.some(value=>value.replace(/\D/g,'').includes(compactTerm));return [r.therapist,currentProfessionalName(r.therapist)].some(name=>normalize(name).includes(professionalSearch.get(r.status)||''))&&(textMatch||digitMatch)&&(!filters.therapist.value||r.therapist===filters.therapist.value)&&(!filters.agreement.value||r.agreement===filters.agreement.value)});
+ const visible=reports.filter(r=>{const birthBr=r.birthDate?r.birthDate.split('-').reverse().join('/'):'';const textFields=[r.patient,r.code,r.birthDate,birthBr,r.phone,r.cpf,r.rg,r.insuranceCard].filter(Boolean).map(value=>String(value).toLowerCase());const textMatch=!term||textFields.some(value=>value.includes(term));const digitMatch=compactTerm&&textFields.some(value=>value.replace(/\D/g,'').includes(compactTerm));return [r.therapist,currentProfessionalName(r.therapist),therapists.find(p=>professionalStoredNames(p.name).includes(r.therapist))?.name].some(name=>normalize(name).includes(professionalSearch.get(r.status)||''))&&(textMatch||digitMatch)&&(!filters.therapist.value||r.therapist===filters.therapist.value)&&(!filters.agreement.value||r.agreement===filters.agreement.value)});
  visible.filter(r=>lists[r.status]).forEach(r=>{
    const card=document.createElement('article'); card.className='report-card'; card.style.setProperty('--accent',colors[r.status]);
    card.innerHTML=`<div class="card-top"><div><h3>${r.patient}</h3><span class="code">Nº ${r.code}</span></div><span class="due ${r.due<='18/09/2026'?'urgent':''}">${r.due}</span></div><p>${r.agreement} • ${r.purpose}</p><div class="card-footer"><span class="badge">${labels[r.status]}</span><span class="therapist">${r.therapist}</span></div>`;
@@ -507,7 +510,23 @@ function renderTherapists(){
  therapists.forEach(person=>{
   const row=document.createElement('div');row.className='admin-row';const currentColumns=agendaColumnCount(person);
   row.innerHTML=`<div><strong>${person.name}</strong><small>${procedureName(person)}</small></div><label class="column-setting">Agenda <select aria-label="Colunas da agenda de ${person.name}">${[3,4,5,6].map(value=>`<option value="${value}" ${currentColumns===value?'selected':''}>${value} colunas</option>`).join('')}</select></label>`;
-  const select=row.querySelector('select');select.addEventListener('change',async event=>{event.target.disabled=true;try{const payload={name:person.name,profession:person.profession||procedureName(person),scheduleGroup:procedureName(person),agendaColumns:Number(event.target.value),active:true,updatedAt:serverTimestamp()};await setDoc(doc(db,'profissionais',person.id),payload,{merge:true});showToast('Formato da agenda atualizado.')}catch(error){console.error(error);showToast('Não foi possível atualizar a agenda.')}finally{event.target.disabled=false}});adminList.append(row)
+  const select=row.querySelector('select');select.addEventListener('change',async event=>{event.target.disabled=true;try{const payload={name:person.name,profession:person.profession||procedureName(person),scheduleGroup:procedureName(person),agendaColumns:Number(event.target.value),active:true,updatedAt:serverTimestamp()};await setDoc(doc(db,'profissionais',person.id),payload,{merge:true});showToast('Formato da agenda atualizado.')}catch(error){console.error(error);showToast('Não foi possível atualizar a agenda.')}finally{event.target.disabled=false}});const actions=document.createElement('div');actions.style.cssText='display:flex;flex-wrap:wrap;gap:6px';
+  for(const [label,remove] of [['Editar',false],['Remover',true]]){
+   const action=document.createElement('button');action.type='button';action.className=remove?'danger-button':'secondary';action.textContent=label;
+   action.addEventListener('click',async()=>{
+    if(!currentUserIsAdmin||!adminFunctionsEnabled)return;
+    const name=remove?person.name:prompt('Nome do profissional:',person.name)?.trim();
+    if(!name||(!remove&&name===person.name))return;
+    if(remove&&!confirm('Remover '+person.name+' das listas de profissionais? Agendamentos e relatórios existentes serão preservados.'))return;
+    if(!remove&&(/[<>"&]/.test(name)||therapists.some(p=>p.id!==person.id&&professionalStoredNames(p.name).some(old=>old.toLowerCase()===name.toLowerCase())))){showToast('Informe um nome válido que não esteja em uso.');return}
+    action.disabled=true;
+    try{
+     await setDoc(doc(db,'profissionais',person.id),{name,profession:person.profession||procedureName(person),scheduleGroup:procedureName(person),agendaColumns:agendaColumnCount(person),active:!remove,previousNames:[...new Set([...(person.previousNames||[]),person.name])],updatedAt:serverTimestamp()},{merge:true});
+     showToast(remove?'Profissional removido das listas.':'Nome atualizado.');
+    }catch(error){console.error(error);showToast('Não foi possível atualizar o profissional.')}finally{action.disabled=false}
+   });actions.append(action);
+  }
+  row.style.flexWrap='wrap';row.append(actions);adminList.append(row)
  });
  renderAgenda();
 }
@@ -1188,7 +1207,7 @@ function connectProcedures(){
  },error=>{console.error(error);procedures=[...defaultProcedures];renderProcedures();renderTherapistCounts()})
 }
 function connectTherapists(){
- onSnapshot(query(collection(db,'profissionais'),orderBy('name')),snapshot=>{const saved=snapshot.docs.map(item=>{const data=item.data();return{id:item.id,...data,name:currentProfessionalName(data.name)}}).filter(item=>item.active!==false);const savedByName=new Map(saved.map(person=>[person.name.toLowerCase(),person]));const defaultsMerged=defaultProfessionals.map(defaultPerson=>{const savedPerson=savedByName.get(defaultPerson.name.toLowerCase());if(!savedPerson)return defaultPerson;savedByName.delete(defaultPerson.name.toLowerCase());return{...defaultPerson,...savedPerson,scheduleGroup:savedPerson.scheduleGroup||defaultPerson.scheduleGroup,agendaColumns:savedPerson.agendaColumns||defaultPerson.agendaColumns,isDefault:false}});therapists=[...defaultsMerged,...savedByName.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));renderTherapists()},error=>{console.error(error);therapists=[...defaultProfessionals];renderTherapists();showToast('Lista padrão carregada; Firebase indisponível.')});
+ onSnapshot(query(collection(db,'profissionais'),orderBy('name')),snapshot=>{const saved=snapshot.docs.map(item=>{const data=item.data();return{id:item.id,...data,name:currentProfessionalName(data.name)}});const savedByName=new Map(saved.map(person=>[person.name.toLowerCase(),person]));const defaultsMerged=defaultProfessionals.map(defaultPerson=>{const savedPerson=saved.find(person=>person.id===defaultPerson.id)||savedByName.get(defaultPerson.name.toLowerCase());if(!savedPerson)return defaultPerson;savedByName.delete(defaultPerson.name.toLowerCase());return{...defaultPerson,...savedPerson,scheduleGroup:savedPerson.scheduleGroup||defaultPerson.scheduleGroup,agendaColumns:savedPerson.agendaColumns||defaultPerson.agendaColumns,isDefault:false}});therapists=[...defaultsMerged,...savedByName.values()].filter(person=>person.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));renderTherapists();render();connectAppointments()},error=>{console.error(error);therapists=[...defaultProfessionals];renderTherapists();showToast('Lista padrão carregada; Firebase indisponível.')});
 }
 function openAdminAccessDialog(uid,user){
  const form=document.querySelector('#adminAccessForm');form.reset();
