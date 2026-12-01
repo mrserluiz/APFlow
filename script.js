@@ -1,7 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js';
 import { getAnalytics, isSupported } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-analytics.js';
 import { browserLocalPersistence, browserSessionPersistence, createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword, signOut, updateProfile } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-auth.js';
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, getFirestore, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-firestore.js';
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, getFirestore, onSnapshot, runTransaction, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-firestore.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-functions.js';
 
 const firebaseConfig={
@@ -254,19 +254,21 @@ document.querySelector('#reportReminderButton')?.addEventListener('click',toggle
 
 
 function render(){
+ const normalize=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ const professionalSearch=new Map([...document.querySelectorAll('[data-report-professional]')].map(input=>[input.dataset.reportProfessional,normalize(input.value)]));
  Object.values(lists).forEach(list=>list.innerHTML='');
  const term=filters.search.value.trim().toLowerCase();const compactTerm=term.replace(/\D/g,'');
- const visible=reports.filter(r=>{const birthBr=r.birthDate?r.birthDate.split('-').reverse().join('/'):'';const textFields=[r.patient,r.code,r.birthDate,birthBr,r.phone,r.cpf,r.rg,r.insuranceCard].filter(Boolean).map(value=>String(value).toLowerCase());const textMatch=!term||textFields.some(value=>value.includes(term));const digitMatch=compactTerm&&textFields.some(value=>value.replace(/\D/g,'').includes(compactTerm));return(textMatch||digitMatch)&&(!filters.therapist.value||r.therapist===filters.therapist.value)&&(!filters.agreement.value||r.agreement===filters.agreement.value)});
+ const visible=reports.filter(r=>{const birthBr=r.birthDate?r.birthDate.split('-').reverse().join('/'):'';const textFields=[r.patient,r.code,r.birthDate,birthBr,r.phone,r.cpf,r.rg,r.insuranceCard].filter(Boolean).map(value=>String(value).toLowerCase());const textMatch=!term||textFields.some(value=>value.includes(term));const digitMatch=compactTerm&&textFields.some(value=>value.replace(/\D/g,'').includes(compactTerm));return [r.therapist,currentProfessionalName(r.therapist)].some(name=>normalize(name).includes(professionalSearch.get(r.status)||''))&&(textMatch||digitMatch)&&(!filters.therapist.value||r.therapist===filters.therapist.value)&&(!filters.agreement.value||r.agreement===filters.agreement.value)});
  visible.filter(r=>lists[r.status]).forEach(r=>{
    const card=document.createElement('article'); card.className='report-card'; card.style.setProperty('--accent',colors[r.status]);
    card.innerHTML=`<div class="card-top"><div><h3>${r.patient}</h3><span class="code">Nº ${r.code}</span></div><span class="due ${r.due<='18/09/2026'?'urgent':''}">${r.due}</span></div><p>${r.agreement} • ${r.purpose}</p><div class="card-footer"><span class="badge">${labels[r.status]}</span><span class="therapist">${r.therapist}</span></div>`;
    const patientTitle=card.querySelector('h3');if(patientTitle)patientTitle.title=r.patient||'';
    card.tabIndex=0;card.setAttribute('role','button');
-   const openReport=()=>{if(r.status==='pronto'||r.status==='entregue')openClinicalPreview(r);else if(canEditClinicalReport())openClinicalEditor(r);else showToast('Somente Admin, fisioterapeuta ou médico pode editar este relatório.')};
+   const openReport=()=>{if(r.status==='pronto'||r.status==='entregue')openClinicalPreview(r);else if(canEditClinicalReport()||(r.status==='aguardando'&&canCreateReportRequest()))openClinicalEditor(r);else showToast('Somente Admin, fisioterapeuta ou médico pode editar este relatório.')};
    card.addEventListener('click',openReport);card.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openReport()}});lists[r.status].append(card);
  });
  document.querySelectorAll('.lane').forEach(lane=>lane.querySelector('.lane-count').textContent=visible.filter(r=>r.status===lane.dataset.status).length);
- ['aguardando','confeccao','pronto','entregue'].forEach((s,i)=>document.querySelectorAll('.metric strong')[i].textContent=reports.filter(r=>r.status===s).length);
+ ['aguardando','confeccao','pronto','entregue'].forEach((s,i)=>document.querySelectorAll('.metric strong')[i].textContent=visible.filter(r=>r.status===s).length);
  Object.entries(lists).forEach(([status,list])=>{if(!visible.some(r=>r.status===status))list.innerHTML='<p class="empty-state">Nenhum relatório nesta etapa.</p>'});
  document.querySelector('#footerSummary').textContent=`${reports.length} registros • ${reports.filter(r=>r.status==='aguardando').length} aguardando • ${reports.filter(r=>r.status==='pronto').length} prontos`;
  const homePending=document.querySelector('#homePending');if(homePending)homePending.textContent=reports.filter(r=>r.status==='aguardando').length;
@@ -311,9 +313,10 @@ function showClinicalEditor(report){
  document.querySelector('#clinicalReportDialog').showModal();setTimeout(()=>form.elements.hd.focus(),50)
 }
 function openClinicalEditor(report){
- if(!canEditClinicalReport()){showToast('Somente Admin, fisioterapeuta ou médico pode editar este relatório.');return}
+ if(!canEditClinicalReport()&&!(report.status==='aguardando'&&canCreateReportRequest())){showToast('Somente Admin, fisioterapeuta ou médico pode editar este relatório.');return}
  if(report.status==='aguardando'){
   pendingClinicalStart={...report};
+  document.querySelector('#confirmClinicalStart').hidden=!canEditClinicalReport();
   document.querySelector('#clinicalStartSummary').innerHTML=`<strong>${report.patient||'Paciente'}</strong><span>${report.purpose||'Relatório clínico'} • Responsável: ${report.therapist||'—'}</span>`;
   document.querySelector('#clinicalStartDialog').showModal();
   return;
@@ -819,6 +822,7 @@ document.querySelector('#requestForm').addEventListener('submit',async e=>{
  try{await addDoc(collection(db,'relatorios'),report);form.reset();dialog.close();showToast('Solicitação salva no APFlow.')}catch(error){console.error(error);showToast('Não foi possível salvar. Ative o Firestore e confira as regras.')}finally{submit.disabled=false;submit.textContent='Enviar pedido'}
 });
 Object.values(filters).forEach(el=>el.addEventListener('input',render));
+document.querySelectorAll('[data-report-professional]').forEach(input=>input.addEventListener('input',render));
 filters.therapist.addEventListener('change',()=>{if(document.querySelector('.tool[data-view].active')?.dataset.view==='agendas')document.querySelector('#agendaProfessional').value=filters.therapist.value});
 document.querySelector('#clearFilters').addEventListener('click',()=>{Object.values(filters).forEach(el=>el.value='');render()});
 document.querySelectorAll('.metric').forEach(metric=>metric.addEventListener('click',()=>{document.querySelectorAll('.metric').forEach(m=>m.classList.remove('selected'));metric.classList.add('selected');const lane=document.querySelector(`.lane[data-status="${metric.dataset.filter}"]`);if(lane)lane.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'})}));
@@ -1051,7 +1055,7 @@ appointmentForm.addEventListener('submit',async event=>{
 function connectFirestore(){
  const reportsQuery=query(collection(db,'relatorios'),orderBy('createdAt','desc'));
  onSnapshot(reportsQuery,snapshot=>{
-   reports=snapshot.docs.map(item=>({id:item.id,...item.data()})).filter(report=>report.status!=='excluido');
+   reports=snapshot.docs.map(item=>({id:item.id,...item.data()})).filter(report=>!['excluido','cancelado'].includes(report.status));
    setConnection(true,'Firebase conectado');render();updateReportReminderButton();showReportDesktopNotification(false);
  },error=>{console.error(error);reports=[];setConnection(false,'Firebase requer configuração');render();showToast('Não foi possível carregar os relatórios.')});
 }
@@ -1255,14 +1259,35 @@ const clinicalStartDialog=document.querySelector('#clinicalStartDialog');
 function cancelClinicalStart(){pendingClinicalStart=null;clinicalStartDialog.close()}
 document.querySelectorAll('#closeClinicalStart,#cancelClinicalStart').forEach(button=>button.addEventListener('click',cancelClinicalStart));
 clinicalStartDialog.addEventListener('cancel',()=>{pendingClinicalStart=null});
+async function updateWaitingRequest(id,payload){
+ const reference=doc(db,'relatorios',id);
+ await runTransaction(db,async transaction=>{
+  const snapshot=await transaction.get(reference);
+  if(snapshot.data()?.status!=='aguardando')throw new Error('Solicitação não está mais aguardando.');
+  transaction.update(reference,payload);
+ });
+}
+document.querySelector('#cancelRequest').addEventListener('click',async event=>{
+ const report=pendingClinicalStart;
+ if(!report||!(canEditClinicalReport()||canCreateReportRequest()))return;
+ if(!confirm('Cancelar esta solicitação? Ela sairá da fila, mas o registro será preservado.'))return;
+ const button=event.currentTarget;
+ button.disabled=true;
+ try{
+  await updateWaitingRequest(report.id,{status:'cancelado',cancelledAt:serverTimestamp(),cancelledBy:auth.currentUser?.uid||'',updatedAt:serverTimestamp()});
+  if(pendingClinicalStart?.id===report.id)cancelClinicalStart();
+  showToast('Solicitação cancelada.');
+ }catch(error){console.error(error);showToast('Não foi possível cancelar. Confira se a solicitação ainda está aguardando.');}
+ finally{button.disabled=false;}
+});
 document.querySelector('#confirmClinicalStart').addEventListener('click',async event=>{
- if(!pendingClinicalStart)return;
+ if(!pendingClinicalStart||!canEditClinicalReport())return;
  const button=event.currentTarget;button.disabled=true;const original=button.textContent;button.textContent='Iniciando...';
  try{
   const report={...pendingClinicalStart};
-  await updateDoc(doc(db,'relatorios',report.id),{status:'confeccao',startedAt:serverTimestamp(),startedBy:auth.currentUser?.uid||'',updatedAt:serverTimestamp()});
+  await updateWaitingRequest(report.id,{status:'confeccao',startedAt:serverTimestamp(),startedBy:auth.currentUser?.uid||'',updatedAt:serverTimestamp()});
   report.status='confeccao';pendingClinicalStart=null;clinicalStartDialog.close();showClinicalEditor(report);
- }catch(error){console.error(error);showToast('Não foi possível iniciar a confecção. O pedido continua aguardando.')}
+ }catch(error){console.error(error);showToast('Não foi possível iniciar a confecção. Atualize a lista e confira o status do pedido.')}
  finally{button.disabled=false;button.textContent=original}
 });
 
