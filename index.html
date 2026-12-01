@@ -603,6 +603,11 @@
   <dialog id="professionalProfileDialog" aria-labelledby="professionalProfileTitle">
 <style>
 #professionalProfileDialog{width:min(1100px,96vw);max-width:96vw;box-sizing:border-box;padding:clamp(14px,2vw,24px);border:1px solid #bed0dc;border-radius:14px}
+#professionalProfileDialog{--pp-padding:clamp(14px,2vw,24px)}
+#professionalProfileDialog > .dialog-head{margin:calc(-1 * var(--pp-padding)) calc(-1 * var(--pp-padding)) 12px;padding:14px var(--pp-padding);background:#315f7d;color:#fff;border-radius:13px 13px 10px 10px;align-items:center}
+#professionalProfileTitle{color:inherit;margin:0}
+#dismissProfessionalProfile{background:#e8f1f5;color:#18384a;flex-shrink:0}
+.pp-subnav{margin-top:6px}
 .pp-layout{display:grid;grid-template-columns:175px minmax(0,1fr);gap:16px}
 .pp-nav,.pp-subnav{display:flex;gap:7px;flex-wrap:wrap}
 .pp-nav{flex-direction:column;align-self:start;padding:10px;background:#eef4f7;border-radius:9px}
@@ -627,7 +632,7 @@
 <div class="pp-row" style="--tracks:1fr 1fr"><label>E-mail 1<input name="email1" type="email" maxlength="150"></label><label>E-mail 2<input name="email2" type="email" maxlength="150"></label></div>
 <div class="pp-row" style="--tracks:1fr 1fr"><label>Especialidade principal<input name="specialty" list="medicalSpecialties" maxlength="100" placeholder="Ex.: Ortopedia" autocomplete="off"></label><label>Especialidade secundária<input name="secondarySpecialty" list="medicalSpecialties" maxlength="100" autocomplete="off"></label></div>
 </div>
-<nav class="pp-subnav" aria-label="Áreas complementares"><button type="button" class="secondary" data-profile-subsection="6" aria-pressed="false">Propriedades</button><button type="button" class="secondary" data-profile-subsection="7" aria-pressed="false">Assinatura digital</button><button type="button" class="secondary" data-profile-subsection="8" aria-pressed="false">Observações gerais</button><button type="button" class="secondary" data-profile-subsection="9" aria-pressed="false">Propriedades rMobile</button><button type="button" class="secondary" data-profile-subsection="10" aria-pressed="false">Limites</button><button type="button" class="secondary" data-profile-subsection="11" aria-pressed="false">Perfil IA</button></nav>
+<nav class="pp-subnav" aria-label="Áreas complementares"><button type="button" class="secondary" data-profile-subsection="6" aria-pressed="false">Propriedades</button><button type="button" class="secondary" data-profile-subsection="7" aria-pressed="false">Assinatura digital</button><button type="button" class="secondary" data-profile-subsection="8" aria-pressed="false">Observações gerais</button><button type="button" class="secondary" data-profile-subsection="10" aria-pressed="false">Limites</button><button type="button" class="secondary" data-profile-subsection="11" aria-pressed="false">Perfil IA</button></nav>
 <section class="pp-panel" id="professionalSubpanel"><h3>Propriedades</h3><div id="professionalProperties"><p>Dados administrativos; estas preferências ainda não alteram a agenda ou o prontuário.</p><div class="pp-row" style="--tracks:repeat(4,minmax(0,1fr))"><label>Médico responsável<input name="responsible" type="text" maxlength="150"></label><label>Código da especialidade<input name="specialtyCode" type="text" maxlength="150"></label><label>Pasta<input name="folder" type="text" maxlength="150"></label><label>Especialidade PEP<input name="pepSpecialty" type="text" maxlength="150"></label></div></div><label id="professionalNotes" hidden>Observações gerais<textarea name="notes" rows="4" maxlength="4000"></textarea></label><p id="professionalSubFuture" hidden>Área reservada para uma atualização futura.</p></section>
 <div class="dialog-actions"><button type="button" class="secondary" id="closeProfessionalProfile">Cancelar</button><button type="submit" class="primary">Salvar ficha</button></div>
 </form></div></div></dialog>
