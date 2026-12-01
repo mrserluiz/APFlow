@@ -495,7 +495,10 @@ function renderTherapistCounts(){
   section.append(summary,list);root.append(section)
  });
 }
-function professionalDisplayName(person){return person?.alias?.trim()||person?.name||""}
+function professionalDisplayName(person){
+ if(person&&(person.id==='larissa'||professionalStoredNames(person.name).includes('Dr. Alan')))return 'Dr. Alan';
+ return person?.alias?.trim()||person?.name||"";
+}
 function appendProfessionalLink(list,person){const link=document.createElement('button');link.type='button';link.className='professional-link';link.innerHTML=`<span></span><b>›</b>`;link.querySelector("span").textContent=professionalDisplayName(person);link.title=person.name;link.addEventListener('click',()=>openProfessionalAgenda(person.name));list.append(link)}
 function agendaColumnCount(person){return Math.min(6,Math.max(3,Number(person?.agendaColumns)||4))}
 function renderTherapists(){
