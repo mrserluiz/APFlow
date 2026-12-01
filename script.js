@@ -515,7 +515,8 @@ function renderTherapists(){
    const action=document.createElement('button');action.type='button';action.className=remove?'danger-button':'secondary';action.textContent=label;
    action.addEventListener('click',async()=>{
     if(!currentUserIsAdmin||!adminFunctionsEnabled)return;
-    const name=remove?person.name:prompt('Nome do profissional:',person.name)?.trim();
+    if(!remove){openProfessionalProfile(person);return}
+    const name=person.name;
     if(!name||(!remove&&name===person.name))return;
     if(remove&&!confirm('Remover '+person.name+' das listas de profissionais? Agendamentos e relatórios existentes serão preservados.'))return;
     if(!remove&&(/[<>"&]/.test(name)||therapists.some(p=>p.id!==person.id&&professionalStoredNames(p.name).some(old=>old.toLowerCase()===name.toLowerCase())))){showToast('Informe um nome válido que não esteja em uso.');return}
@@ -1371,5 +1372,33 @@ document.querySelector('#therapistForm').addEventListener('submit',async event=>
  if(therapists.some(item=>item.name.toLocaleLowerCase('pt-BR')===name.toLocaleLowerCase('pt-BR'))){showToast('Este profissional já está cadastrado.');return}
  button.disabled=true;try{await addDoc(collection(db,'profissionais'),{name,profession:procedure,scheduleGroup:procedure,agendaColumns,active:true,createdAt:serverTimestamp(),createdBy:auth.currentUser.uid});form.reset();form.elements.agendaColumns.value='4';renderProcedures();showToast(`${name} adicionado a ${procedure}.`)}catch(error){console.error(error);showToast('Não foi possível adicionar o profissional.')}finally{button.disabled=false}
 });
+
+let openProfessionalProfile=()=>showToast('Atualize a página para abrir a ficha.');
+const professionalProfileDialog=document.querySelector('#professionalProfileDialog');
+if(professionalProfileDialog){
+ const profileForm=document.querySelector('#professionalProfileForm');
+ let profileId=null;
+ const keys=['name','council','registrationNumber','registrationState','specialty','secondarySpecialty'];
+ openProfessionalProfile=person=>{
+  profileId=person.id;
+  profileForm.reset();
+  keys.forEach(key=>profileForm.elements[key].value=person[key]||'');
+  professionalProfileDialog.showModal();
+ };
+ document.querySelector('#closeProfessionalProfile').onclick=()=>professionalProfileDialog.close();
+ profileForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(!currentUserIsAdmin||!adminFunctionsEnabled)return;
+  const person=therapists.find(item=>item.id===profileId);
+  if(!person)return;
+  const data=Object.fromEntries(keys.map(key=>[key,profileForm.elements[key].value.trim()]));
+  if(!data.name||/[<>"&]/.test(data.name)||therapists.some(p=>p.id!==person.id&&professionalStoredNames(p.name).some(old=>old.toLowerCase()===data.name.toLowerCase()))){showToast('Informe um nome válido que não esteja em uso.');return}
+  const button=event.submitter;button.disabled=true;
+  try{
+   await setDoc(doc(db,'profissionais',person.id),{profession:person.profession||procedureName(person),scheduleGroup:procedureName(person),agendaColumns:agendaColumnCount(person),...data,previousNames:[...new Set([...(person.previousNames||[]),person.name])],updatedAt:serverTimestamp()},{merge:true});
+   professionalProfileDialog.close();showToast('Ficha salva.');
+  }catch(error){console.error(error);showToast('Não foi possível salvar a ficha.');}finally{button.disabled=false}
+ });
+}
 
 updateSelectedDate();renderCalendar();resetAgendaMode();render();switchPage(localStorage.getItem('apflow.activePage')||'inicio',false);
