@@ -511,7 +511,7 @@ function renderTherapists(){
   const row=document.createElement('div');row.className='admin-row';const currentColumns=agendaColumnCount(person);
   row.innerHTML=`<div><strong>${person.name}</strong><small>${procedureName(person)}</small></div><label class="column-setting">Agenda <select aria-label="Colunas da agenda de ${person.name}">${[3,4,5,6].map(value=>`<option value="${value}" ${currentColumns===value?'selected':''}>${value} colunas</option>`).join('')}</select></label>`;
   const select=row.querySelector('select');select.addEventListener('change',async event=>{event.target.disabled=true;try{const payload={name:person.name,profession:person.profession||procedureName(person),scheduleGroup:procedureName(person),agendaColumns:Number(event.target.value),active:true,updatedAt:serverTimestamp()};await setDoc(doc(db,'profissionais',person.id),payload,{merge:true});showToast('Formato da agenda atualizado.')}catch(error){console.error(error);showToast('Não foi possível atualizar a agenda.')}finally{event.target.disabled=false}});const actions=document.createElement('div');actions.style.cssText='display:flex;flex-wrap:wrap;gap:6px';
-  for(const [label,remove] of [['Editar',false],['Remover',true]]){
+  for(const [label,remove] of [['Abrir ficha',false],['Remover',true]]){
    const action=document.createElement('button');action.type='button';action.className=remove?'danger-button':'secondary';action.textContent=label;
    action.addEventListener('click',async()=>{
     if(!currentUserIsAdmin||!adminFunctionsEnabled)return;
@@ -1378,10 +1378,21 @@ const professionalProfileDialog=document.querySelector('#professionalProfileDial
 if(professionalProfileDialog){
  const profileForm=document.querySelector('#professionalProfileForm');
  let profileId=null;
+ const sections=[...professionalProfileDialog.querySelectorAll('[data-profile-section]')];
+ const future=professionalProfileDialog.querySelector('#futureProfessionalProfile');
+ function selectProfileSection(index){
+  profileForm.hidden=index!==0;
+  future.hidden=index===0;
+  if(index)future.querySelector('h3').textContent=sections[index].textContent;
+  sections.forEach((button,i)=>{button.className=i===index?'primary':'secondary';button.setAttribute('aria-pressed',String(i===index))});
+ }
+ sections.forEach((button,index)=>button.onclick=()=>selectProfileSection(index));
+ professionalProfileDialog.querySelector('#dismissProfessionalProfile')?.addEventListener('click',()=>professionalProfileDialog.close());
  const keys=['name','council','registrationNumber','registrationState','specialty','secondarySpecialty'];
  openProfessionalProfile=person=>{
   profileId=person.id;
   profileForm.reset();
+  selectProfileSection(0);
   keys.forEach(key=>profileForm.elements[key].value=person[key]||'');
   professionalProfileDialog.showModal();
  };
