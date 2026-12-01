@@ -1444,3 +1444,53 @@ if(professionalProfileDialog){
 }
 
 updateSelectedDate();renderCalendar();resetAgendaMode();render();switchPage(localStorage.getItem('apflow.activePage')||'inicio',false);
+
+
+/* Keep the quick-close control above only the most recently opened dialog. */
+{
+ const dialogs=[...document.querySelectorAll('dialog')];
+ const stack=dialogs.filter(dialog=>dialog.open);
+ const quick=document.createElement('button');
+ quick.type='button';
+ quick.textContent='×';
+ quick.className='ap-quick-close';
+ quick.setAttribute('aria-label','Fechar janela');
+ quick.setAttribute('popover','manual');
+ const style=document.createElement('style');
+ style.textContent='.ap-quick-close{position:fixed;inset:auto;top:50%;right:12px;transform:translateY(-50%);margin:0;width:46px;height:46px;border:1px solid #c7dbe5;border-radius:50%;background:#edf5f9;color:#163b52;box-shadow:0 3px 14px #102b4d44;font:bold 30px/1 system-ui;cursor:pointer}.ap-quick-close:focus-visible{outline:3px solid #3785ba;outline-offset:2px}.ap-quick-close:hover{background:#d7e9f2}@media print{.ap-quick-close{display:none!important}}';
+ document.head.append(style);
+ function place(){
+  const dialog=stack.at(-1);
+  if(!dialog)return;
+  const edge=dialog.getBoundingClientRect().right;
+  quick.style.right=innerWidth-edge>=64?'12px':Math.max(8,innerWidth-edge+12)+'px';
+ }
+ function refresh(){
+  const dialog=stack.at(-1);
+  if(quick.parentElement!==dialog){
+   if(quick.matches(':popover-open'))quick.hidePopover();
+   if(dialog)dialog.append(quick);else quick.remove();
+  }
+  if(dialog){place();if(!quick.matches(':popover-open'))quick.showPopover();}
+ }
+ quick.addEventListener('click',()=>{
+  const dialog=stack.at(-1);
+  if(!dialog?.open)return;
+  if(dialog.id==='patientRecordDialog'){closePatientRecordWithCheck();return;}
+  if(typeof dialog.requestClose==='function'){dialog.requestClose();return;}
+  if(dialog.dispatchEvent(new Event('cancel',{cancelable:true})))dialog.close();
+ });
+ if(typeof quick.showPopover==='function'){
+  const observer=new MutationObserver(records=>{
+   for(const {target:dialog} of records){
+    const index=stack.indexOf(dialog);
+    if(index!==-1)stack.splice(index,1);
+    if(dialog.open)stack.push(dialog);
+   }
+   refresh();
+  });
+  dialogs.forEach(dialog=>observer.observe(dialog,{attributes:true,attributeFilter:['open']}));
+  window.addEventListener('resize',place);
+  refresh();
+ }
+}
