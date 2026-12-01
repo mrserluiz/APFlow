@@ -23,7 +23,7 @@
 .report-metric-search{position:relative;min-width:0}
 .report-metric-search .metric{width:100%;height:100%;text-align:left}
 .report-metric-search input{position:absolute;inset-inline-end:12px;bottom:10px;width:47%;padding:5px 7px;border:1px solid #c5d2da;border-radius:6px;background:white;font:inherit;font-size:.8rem}
-@media(max-width:1450px){.report-metric-search input{position:static;width:100%;box-sizing:border-box;margin-top:4px}.report-metric-search .metric{height:auto}}
+@media(max-width:1050px){.report-metric-search input{position:static;width:100%;box-sizing:border-box;margin-top:4px}.report-metric-search .metric{height:auto}}
 #clinicalStartDialog .dialog-actions{flex-wrap:wrap}
 </style>
 </head>
@@ -117,10 +117,10 @@
       </nav>
 
       <div class="summary" aria-label="Resumo do fluxo">
-        <div class="report-metric-search"><button class="metric amber" data-filter="aguardando"><span>Aguardando</span><strong id="waitingCount">0</strong><small>pedidos na fila</small></button><input type="search" data-report-professional="aguardando" aria-label="Buscar profissional em Aguardando" placeholder="Buscar profissional"></div>
-        <div class="report-metric-search"><button class="metric blue" data-filter="confeccao"><span>Em confecção</span><strong id="draftCount">0</strong><small>relatórios em preparo</small></button><input type="search" data-report-professional="confeccao" aria-label="Buscar profissional em Em confecção" placeholder="Buscar profissional"></div>
-        <div class="report-metric-search"><button class="metric green" data-filter="pronto"><span>Prontos</span><strong id="readyCount">0</strong><small>aguardam entrega</small></button><input type="search" data-report-professional="pronto" aria-label="Buscar profissional em Prontos" placeholder="Buscar profissional"></div>
-        <div class="report-metric-search"><button class="metric gray" data-filter="entregue"><span>Entregues</span><strong id="deliveredCount">0</strong><small>nesta semana</small></button><input type="search" data-report-professional="entregue" aria-label="Buscar profissional em Entregues" placeholder="Buscar profissional"></div>
+        <div class="report-metric-search"><button class="metric amber" data-filter="aguardando"><span>Aguardando</span><strong id="waitingCount">0</strong><small>pedidos na fila</small></button><input type="search" list="reportProfessionalOptions" data-report-professional="aguardando" aria-label="Buscar profissional em Aguardando" placeholder="Buscar profissional"></div>
+        <div class="report-metric-search"><button class="metric blue" data-filter="confeccao"><span>Em confecção</span><strong id="draftCount">0</strong><small>relatórios em preparo</small></button><input type="search" list="reportProfessionalOptions" data-report-professional="confeccao" aria-label="Buscar profissional em Em confecção" placeholder="Buscar profissional"></div>
+        <div class="report-metric-search"><button class="metric green" data-filter="pronto"><span>Prontos</span><strong id="readyCount">0</strong><small>aguardam entrega</small></button><input type="search" list="reportProfessionalOptions" data-report-professional="pronto" aria-label="Buscar profissional em Prontos" placeholder="Buscar profissional"></div>
+        <div class="report-metric-search"><button class="metric gray" data-filter="entregue"><span>Entregues</span><strong id="deliveredCount">0</strong><small>nesta semana</small></button><input type="search" list="reportProfessionalOptions" data-report-professional="entregue" aria-label="Buscar profissional em Entregues" placeholder="Buscar profissional"></div>
       </div>
 
       <div class="board" id="board">
@@ -650,7 +650,8 @@
       </div>
     </div>
   </section>
-  <script type="module" src="script.js?v=20261201-01"></script>
+  <script type="module" src="script.js?v=20261201-02"></script>
 <!-- publicação: calendário sem semana excedente 2026-11-10-04 -->
+<datalist id="reportProfessionalOptions"></datalist>
 </body>
 </html>
