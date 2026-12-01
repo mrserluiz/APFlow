@@ -1378,6 +1378,50 @@ const professionalProfileDialog=document.querySelector('#professionalProfileDial
 if(professionalProfileDialog){
  const profileForm=document.querySelector('#professionalProfileForm');
  let profileId=null;
+ const cep=profileForm.elements.zip;
+ let professionalCepRequest;
+ cep.addEventListener('input',async()=>{
+  professionalCepRequest?.abort();
+  cep.value=maskCep(cep.value);
+  const digits=cep.value.replace(/\D/g,'');
+  if(digits.length!==8)return;
+  professionalCepRequest=new AbortController();
+  const signal=professionalCepRequest.signal;
+  const before=['address','district'].map(key=>profileForm.elements[key].value);
+  try{
+   let result;
+   try{result=await lookupCepWithGoogle(digits,signal);if(!result.address||!result.district)throw Error('incomplete');}
+   catch(error){if(signal.aborted) return;result=await lookupCepWithViaCep(digits,signal);}
+   if(signal.aborted||!professionalProfileDialog.open)return;
+   ['address','district'].forEach((key,index)=>{
+    if(result[key]&&profileForm.elements[key].value===before[index])profileForm.elements[key].value=result[key];
+   });
+   if(!result.address)showToast('CEP encontrado. Complete o endereço manualmente.');
+  }catch(error){if(!signal.aborted)showToast('Não foi possível buscar o CEP. Preencha o endereço manualmente.');}
+ });
+ professionalProfileDialog.addEventListener('close',()=>professionalCepRequest?.abort());
+ const foldSpecialty=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ profileForm.querySelectorAll('.pp-specialty').forEach(field=>{
+  const input=field.querySelector('input'),list=field.querySelector('.pp-options');
+  const show=()=>{
+   const term=foldSpecialty(input.value);
+   const options=[...document.querySelectorAll('#medicalSpecialties option')].filter(option=>foldSpecialty(option.value).includes(term));
+   list.replaceChildren(...options.map(option=>{
+    const button=document.createElement('button');button.type='button';button.textContent=option.value;
+    button.onclick=()=>{input.value=option.value;input.focus();list.hidden=true};
+    return button;
+   }));
+   list.hidden=!options.length;
+  };
+  input.addEventListener('focus',show);
+  input.addEventListener('click',show);
+  input.addEventListener('input',show);
+  field.addEventListener('focusout',event=>{if(!field.contains(event.relatedTarget))list.hidden=true});
+  field.addEventListener('keydown',event=>{
+   if(event.key==='Escape'&&!list.hidden){event.preventDefault();input.focus();list.hidden=true;}
+   if(event.key==='ArrowDown'&&event.target===input&&!list.hidden){event.preventDefault();list.querySelector('button')?.focus();}
+  });
+ });
  let privateReady=false, profileLoad=0, savingProfile=false;
  const privateKeys=["birthDate","address","district","zip","phone0","phone1","phone2","phone3","alias","cpf","cbo","newCbo","email1","email2","responsible","specialtyCode","folder","pepSpecialty","notes"];
  const subButtons=[...professionalProfileDialog.querySelectorAll('[data-profile-subsection]')];
