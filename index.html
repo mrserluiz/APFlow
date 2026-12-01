@@ -19,6 +19,13 @@
   <link rel="stylesheet" href="login.css?v=20261111-01">
   <link rel="stylesheet" href="app-pages.css?v=20261127-05">
   <link rel="stylesheet" href="icons.css">
+<style>
+.report-metric-search{position:relative;min-width:0}
+.report-metric-search .metric{width:100%;height:100%;text-align:left}
+.report-metric-search input{position:absolute;inset-inline-end:12px;bottom:10px;width:47%;padding:5px 7px;border:1px solid #c5d2da;border-radius:6px;background:white;font:inherit;font-size:.8rem}
+@media(max-width:1450px){.report-metric-search input{position:static;width:100%;box-sizing:border-box;margin-top:4px}.report-metric-search .metric{height:auto}}
+#clinicalStartDialog .dialog-actions{flex-wrap:wrap}
+</style>
 </head>
 <body>
   <header class="app-header">
@@ -107,14 +114,13 @@
         <button id="newRequestTop"><span class="ui-icon icon-generico"></span>Novo pedido</button>
         <button data-report-action="relatorios"><span class="ui-icon icon-relatorio"></span>Relatório</button>
         <button data-report-action="localizar"><span class="ui-icon icon-localizar"></span>Localizar</button>
-        <button data-report-action="imprimir"><span class="ui-icon icon-imprimir"></span>Imprimir</button>
       </nav>
 
       <div class="summary" aria-label="Resumo do fluxo">
-        <button class="metric amber" data-filter="aguardando"><span>Aguardando</span><strong id="waitingCount">0</strong><small>pedidos na fila</small></button>
-        <button class="metric blue" data-filter="confeccao"><span>Em confecção</span><strong id="draftCount">0</strong><small>relatórios em preparo</small></button>
-        <button class="metric green" data-filter="pronto"><span>Prontos</span><strong id="readyCount">0</strong><small>aguardam entrega</small></button>
-        <button class="metric gray" data-filter="entregue"><span>Entregues</span><strong id="deliveredCount">0</strong><small>nesta semana</small></button>
+        <div class="report-metric-search"><button class="metric amber" data-filter="aguardando"><span>Aguardando</span><strong id="waitingCount">0</strong><small>pedidos na fila</small></button><input type="search" data-report-professional="aguardando" aria-label="Buscar profissional em Aguardando" placeholder="Buscar profissional"></div>
+        <div class="report-metric-search"><button class="metric blue" data-filter="confeccao"><span>Em confecção</span><strong id="draftCount">0</strong><small>relatórios em preparo</small></button><input type="search" data-report-professional="confeccao" aria-label="Buscar profissional em Em confecção" placeholder="Buscar profissional"></div>
+        <div class="report-metric-search"><button class="metric green" data-filter="pronto"><span>Prontos</span><strong id="readyCount">0</strong><small>aguardam entrega</small></button><input type="search" data-report-professional="pronto" aria-label="Buscar profissional em Prontos" placeholder="Buscar profissional"></div>
+        <div class="report-metric-search"><button class="metric gray" data-filter="entregue"><span>Entregues</span><strong id="deliveredCount">0</strong><small>nesta semana</small></button><input type="search" data-report-professional="entregue" aria-label="Buscar profissional em Entregues" placeholder="Buscar profissional"></div>
       </div>
 
       <div class="board" id="board">
@@ -439,6 +445,7 @@
       <div class="schedule-patient-summary" id="clinicalStartSummary"></div>
       <p>O pedido somente será movido para <strong>Em confecção</strong> depois da confirmação.</p>
       <div class="dialog-actions">
+        <button class="danger-button" style="margin-inline-end:auto" type="button" id="cancelRequest">Cancelar solicitação</button>
         <button class="secondary" type="button" id="cancelClinicalStart">Cancelar / Voltar</button>
         <button class="primary" type="button" id="confirmClinicalStart">Iniciar relatório</button>
       </div>
@@ -643,7 +650,7 @@
       </div>
     </div>
   </section>
-  <script type="module" src="script.js?v=20261127-05"></script>
+  <script type="module" src="script.js?v=20261201-01"></script>
 <!-- publicação: calendário sem semana excedente 2026-11-10-04 -->
 </body>
 </html>
