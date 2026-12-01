@@ -1501,7 +1501,7 @@ updateSelectedDate();renderCalendar();resetAgendaMode();render();switchPage(loca
  quick.setAttribute('aria-label','Fechar janela');
  quick.setAttribute('popover','manual');
  const style=document.createElement('style');
- style.textContent='.ap-quick-close{position:fixed;inset:auto;top:50%;right:12px;transform:translateY(-50%);margin:0;width:46px;height:46px;border:1px solid #c7dbe5;border-radius:50%;background:#edf5f9;color:#163b52;box-shadow:0 3px 14px #102b4d44;font:bold 30px/1 system-ui;cursor:pointer}.ap-quick-close:focus-visible{outline:3px solid #3785ba;outline-offset:2px}.ap-quick-close:hover{background:#d7e9f2}@media print{.ap-quick-close{display:none!important}}';
+ style.textContent='.ap-quick-close{position:fixed;inset:auto;top:50%;right:12px;transform:translateY(-50%);margin:0;width:46px;height:46px;box-sizing:border-box;padding:0;overflow:hidden;display:none;place-items:center;border:1px solid #c7dbe5;border-radius:50%;background:#edf5f9;color:#163b52;box-shadow:0 3px 14px #102b4d44;font:bold 30px/1 system-ui;cursor:pointer}.ap-quick-close:popover-open{display:grid}.ap-quick-close:focus-visible{outline:3px solid #3785ba;outline-offset:2px}.ap-quick-close:hover{background:#d7e9f2}@media print{.ap-quick-close{display:none!important}}';
  document.head.append(style);
  function place(){
   const dialog=stack.at(-1);
