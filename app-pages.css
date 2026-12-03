@@ -815,3 +815,38 @@ body.clinical-printing #clinicalPreviewDialog .clinical-document {
 .request-session-fields label { min-width:0; }
 .request-session-fields input { width:100%; box-sizing:border-box; }
 @media (max-width:700px) { .request-session-fields { grid-template-columns:1fr; } }
+
+/* APFlow: touch layouts, without changing desktop or print. */
+@media screen and (max-width: 1100px) {
+ body {height:auto;min-height:100dvh;overflow:auto}
+ .app-header {height:auto;flex-wrap:wrap;gap:6px;padding:8px 12px}
+ .app-header .user-area {min-width:0;max-width:100%;flex-wrap:wrap;gap:6px}
+ .ribbon,.agenda-actions {display:flex;flex-wrap:nowrap;overflow-x:auto;max-width:100%}
+ .ribbon {height:auto}
+ .ribbon .tool,.agenda-actions button {flex-shrink:0;min-height:44px}
+ .app-shell {display:grid;grid-template-columns:minmax(0,1fr);height:auto;min-height:0}
+ .app-shell .sidebar {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:auto;min-width:0}
+ .app-shell .professional-directory {max-height:240px;overflow:auto}
+ .app-shell .workspace:not([hidden]) {height:auto;min-width:0;max-width:100%}
+ .app-shell .physio-schedule {overflow-x:auto;min-height:0;max-width:100%}
+ .app-shell .summary {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .app-shell .board {grid-template-columns:repeat(2,minmax(0,1fr));height:auto;overflow:visible}
+ dialog:not(.clinical-preview-dialog) {box-sizing:border-box;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto}
+ dialog .dialog-actions {flex-wrap:wrap;gap:8px}
+ dialog .dialog-actions button {min-height:44px}
+ #patientRecordContent .patient-record-readonly-sheet,.legacy-patient-dialog .legacy-patient-main,.legacy-patient-dialog .legacy-patient-bottom {min-width:0}
+ .legacy-patient-dialog .legacy-row,.legacy-patient-dialog .legacy-insurance-grid {grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row}
+ .legacy-patient-dialog .legacy-row > label,.legacy-patient-dialog .legacy-insurance-grid > label {grid-column:auto}
+ .legacy-patient-dialog .legacy-patient-bottom {grid-template-columns:minmax(0,1fr)}
+}
+@media screen and (max-width: 600px) {
+ .app-header .window-title > span:last-child {display:none}
+ .app-shell .sidebar {grid-template-columns:minmax(0,1fr)}
+ .app-shell .professional-directory {max-height:170px}
+ .app-shell .board {grid-template-columns:minmax(0,1fr)}
+ .workspace-head {padding:12px;flex-wrap:wrap;gap:8px}
+ .app-shell .agenda-toolbar select {max-width:100%}
+ dialog:not(.clinical-preview-dialog) input:not([type="checkbox"]):not([type="radio"]),dialog:not(.clinical-preview-dialog) textarea,dialog:not(.clinical-preview-dialog) select {font-size:16px;max-width:100%}
+ dialog .form-grid {grid-template-columns:minmax(0,1fr)}
+ .clinical-preview-dialog {max-width:calc(100vw - 12px);max-height:calc(100dvh - 12px);overflow:auto}
+}
