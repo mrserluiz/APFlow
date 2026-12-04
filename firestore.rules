@@ -8,6 +8,24 @@ service cloud.firestore {
         : null;
     }
 
+    function staff() {
+      return request.auth != null && userRole() in ['admin','gerente','atendente','equipe','fisioterapeuta','medico','enfermagem','tecnico','financeiro'];
+    }
+    function professionalOwns(name) {
+      return userRole() == 'profissional'
+        && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.activated == true
+        && name == get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.professionalName;
+    }
+    function validActivation(uid) {
+      let key = get(/databases/$(database)/documents/ativacoesProfissionais/$(uid)).data;
+      return resource.data.role == 'profissional'
+        && resource.data.activated == false
+        && request.resource.data.activated == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activated','activationProof'])
+        && key.expiresAt > request.time
+        && request.resource.data.activationProof == key.code;
+    }
+
     function isAdmin() {
       return userRole() == 'admin';
     }
@@ -17,29 +35,31 @@ service cloud.firestore {
     }
 
     match /relatorios/{relatorioId} {
-      allow read: if request.auth != null;
+      allow read: if staff() || professionalOwns(resource.data.therapist);
       allow create: if canCreateReportRequest();
-      allow update: if request.auth != null;
+      allow update: if staff();
       allow delete: if isAdmin();
     }
 
     match /usuarios/{userId} {
-      allow create: if request.auth != null && request.auth.uid == userId &&
-        request.resource.data.role in ['equipe', 'admin'] &&
-        (request.resource.data.role != 'admin' || request.resource.data.username == 'admin');
+      allow create: if isAdmin();
       allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
       allow update: if isAdmin() ||
-        (request.auth != null && request.auth.uid == userId && request.resource.data.role == resource.data.role);
+        (request.auth != null && request.auth.uid == userId && (validActivation(userId) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])));
       allow delete: if false;
     }
 
+    match /ativacoesProfissionais/{userId} {
+      allow read, write: if isAdmin();
+    }
+
     match /pacientes/{patientId} {
-      allow read, create, update: if request.auth != null;
+      allow read, create, update: if staff();
       allow delete: if isAdmin();
     }
 
     match /profissionais/{professionalId} {
-      allow read: if request.auth != null;
+      allow read: if staff();
       allow create, update, delete: if isAdmin();
     }
 
@@ -48,22 +68,23 @@ service cloud.firestore {
     }
 
     match /procedimentos/{procedureId} {
-      allow read: if request.auth != null;
+      allow read: if staff();
       allow create, update, delete: if isAdmin();
     }
 
     match /agendamentos/{appointmentId} {
-      allow read, create, update: if request.auth != null;
+      allow read: if staff() || professionalOwns(resource.data.professional);
+      allow create, update: if staff();
       allow delete: if isAdmin();
     }
 
     match /portais/{portalId} {
-      allow read: if request.auth != null;
+      allow read: if staff();
       allow create, update, delete: if isAdmin();
     }
 
     match /sugestoesClinicas/{suggestionId} {
-      allow read: if request.auth != null;
+      allow read: if staff();
       allow create, update, delete: if isAdmin();
     }
 
