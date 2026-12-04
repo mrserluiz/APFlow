@@ -532,6 +532,15 @@ function renderTherapists(){
      showToast(person.active===false?'Profissional reativado.':'Profissional inativado. Histórico preservado.');
     }catch(error){console.error(error);showToast('Não foi possível atualizar o profissional.')}finally{action.disabled=false}
    });actions.append(action);
+   if(!remove&&person.active!==false){
+    const generate=document.createElement('button');generate.type='button';generate.className='secondary';generate.textContent='Gerar código';
+    generate.addEventListener('click',()=>{
+     if(!currentUserIsAdmin||!adminFunctionsEnabled)return;
+     openProfessionalProfile(person);
+     if(professionalProfileDialog?.open)document.querySelector('#generateProfessionalInvite').click();
+    });
+    actions.append(generate);
+   }
   }
   row.style.flexWrap='wrap';row.append(actions);(person.active===false&&inactiveList?inactiveList:adminList).append(row)
  });
