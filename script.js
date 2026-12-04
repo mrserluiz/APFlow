@@ -1239,7 +1239,75 @@ document.querySelector('#forgotPassword').addEventListener('click',async()=>{
 });
 document.querySelector('#refreshAppButton')?.addEventListener('click',()=>location.reload());
 document.querySelector('#logoutButton').addEventListener('click',async()=>{await signOut(auth);location.reload()});
-onAuthStateChanged(auth,user=>{if(user)revealApp(user);else showLogin()});
+async function openIndividualAccess(user,profile){
+ const panel=document.createElement('dialog');
+ panel.style.cssText='width:min(620px,94vw);max-height:90dvh;overflow:auto;padding:20px;border-radius:12px';
+ panel.setAttribute('aria-label','Acesso individual');
+ const title=document.createElement('h2');title.textContent=profile.activated?'Minha agenda':'Código de primeiro acesso';
+ const out=document.createElement('div');out.setAttribute('aria-live','polite');
+ const leave=document.createElement('button');leave.type='button';leave.className='secondary';leave.textContent='Sair';
+ leave.onclick=()=>signOut(auth).then(()=>location.reload()).catch(()=>out.textContent='Não foi possível sair. Tente novamente.');
+ panel.append(title,leave,out);document.body.append(panel);
+ panel.addEventListener('cancel',event=>event.preventDefault());
+ panel.showModal();
+ if(!profile.activated){
+  const form=document.createElement('form'),label=document.createElement('label'),input=document.createElement('input'),submit=document.createElement('button');
+  label.textContent='Código fornecido pela Administração ';input.required=true;input.autocomplete='one-time-code';input.maxLength=128;label.append(input);
+  submit.type='submit';submit.textContent='Ativar acesso';form.append(label,submit);panel.insertBefore(form,out);
+  form.onsubmit=async event=>{
+   event.preventDefault();submit.disabled=true;
+   try{await updateDoc(doc(db,'usuarios',user.uid),{activated:true,activationProof:input.value.trim()});panel.close();panel.remove();await openIndividualAccess(user,{...profile,activated:true});}
+   catch(error){out.textContent='Não foi possível ativar. Confira o código ou peça à Administração um novo.';}
+   finally{submit.disabled=false;}
+  };
+  return;
+ }
+ if(!profile.professionalName){out.textContent='Conta sem vínculo. Procure a Administração.';return;}
+ const date=document.createElement('input');date.type='date';date.setAttribute('aria-label','Dia da agenda');date.value=dateKey(new Date());panel.insertBefore(date,out);
+ let refresh=0;
+ async function loadDay(){
+  const run=++refresh;out.textContent='Carregando…';
+  try{
+   const [appointments,reports]=await Promise.all([
+    getDocs(query(collection(db,'agendamentos'),where('professional','==',profile.professionalName),where('date','==',date.value))),
+    getDocs(query(collection(db,'relatorios'),where('therapist','==',profile.professionalName)))
+   ]);
+   if(run!==refresh||auth.currentUser?.uid!==user.uid)return;
+   const day=appointments.docs.map(item=>item.data()).filter(a=>a.patient&&!a.cancelled&&!a.locked).sort((a,b)=>String(a.time).localeCompare(String(b.time)));
+   const pending=reports.docs.map(item=>item.data()).filter(a=>['aguardando','confeccao'].includes(a.status));
+   const headline=document.createElement('p');
+   headline.textContent=`Olá, ${profile.name||profile.professionalName}. ${new Set(day.map(a=>a.patientId||a.code||a.patient)).size} paciente(s) na data selecionada e ${pending.length} relatório(s) pendente(s).`;
+   out.replaceChildren(headline);
+   for(const [heading,items,format] of [
+    ['Agendamentos',day,a=>[a.time,a.patient].filter(Boolean).join(' — ')],
+    ['Relatórios pendentes',pending,a=>[a.patient,a.status].filter(Boolean).join(' — ')]
+   ]){
+    const section=document.createElement('h3'),list=document.createElement('ul');section.textContent=heading;
+    for(const item of items){const line=document.createElement('li');line.textContent=format(item);list.append(line);}
+    if(!items.length){const line=document.createElement('li');line.textContent='Nenhum registro.';list.append(line);}
+    out.append(section,list);
+   }
+  }catch(error){if(run===refresh)out.textContent='Não foi possível carregar os dados. Confira o vínculo e as regras publicadas.';}
+ }
+ date.addEventListener('change',()=>void loadDay());
+ await loadDay();
+}
+async function routeAuthenticatedUser(user){
+ try{
+  const snapshot=await getDoc(doc(db,'usuarios',user.uid));
+  if(auth.currentUser?.uid!==user.uid)return;
+  if(!snapshot.exists()){showLogin();showToast('Conta sem perfil autorizado. Procure a Administração.');return;}
+  const profile=snapshot.data();
+  if(profile.role==='profissional'){
+   loginScreen.classList.add('hidden');
+   await openIndividualAccess(user,profile);
+   return;
+  }
+  await revealApp(user);
+ }catch(error){showLogin();showToast('Não foi possível validar a conta.');}
+}
+
+onAuthStateChanged(auth,user=>{if(user)void routeAuthenticatedUser(user);else showLogin()});
 
 function connectProcedures(){
  onSnapshot(query(collection(db,'procedimentos'),orderBy('name')),snapshot=>{
