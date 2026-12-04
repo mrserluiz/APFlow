@@ -26,6 +26,7 @@
 @media(max-width:1050px){.report-metric-search input{position:static;width:100%;box-sizing:border-box;margin-top:4px}.report-metric-search .metric{height:auto}}
 #clinicalStartDialog .dialog-actions{flex-wrap:wrap}
 </style>
+<style>#clinicalReportForm :is(textarea[name="hd"],textarea[name="clinicalItem"],textarea[name="evolution"]):focus::placeholder{opacity:0}</style>
 </head>
 <body>
   <header class="app-header">
@@ -453,12 +454,12 @@
   </dialog>
   <dialog id="clinicalReportDialog" class="clinical-report-dialog">
     <form id="clinicalReportForm">
-      <div class="dialog-head"><div><p class="eyebrow">CONFECÇÃO DO RELATÓRIO</p><h2>Editor clínico</h2><span id="clinicalEditorPatientMeta" class="clinical-editor-meta"></span></div><button class="icon-button" type="button" id="closeClinicalReport" aria-label="Fechar">×</button></div>
+      <div class="dialog-head"><div><p class="eyebrow">CONFECÇÃO DO RELATÓRIO</p><h2 id="clinicalEditorHeading" tabindex="-1" autofocus>Editor clínico</h2><span id="clinicalEditorPatientMeta" class="clinical-editor-meta"></span></div><button class="icon-button" type="button" id="closeClinicalReport" aria-label="Fechar">×</button></div>
       <input name="reportId" type="hidden">
       <div class="clinical-editor-fields physiotherapy-editor">
         <label class="full">NOME DO PACIENTE<input name="patient" readonly></label>
-        <label class="full">HD / DIAGNÓSTICO CLÍNICO<textarea name="hd" rows="1" required placeholder="Digite o diagnóstico clínico"></textarea></label>
-        <label class="clinical-item">QUADRO CLÍNICO<textarea name="clinicalItem" rows="2" required placeholder="Descreva o quadro clínico"></textarea></label>
+        <label class="full">HD<textarea name="hd" rows="1" required placeholder="Diagnóstico clínico do paciente."></textarea></label>
+        <label class="clinical-item">HP<textarea name="clinicalItem" rows="2" required placeholder="História da moléstia pregressa: dores, limitações e queixas do paciente em geral."></textarea></label>
         <label>EVA
           <select name="eva" required><option value="">Selecione</option><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select>
         </label>
@@ -474,10 +475,10 @@
         <label>INÍCIO DAS SESSÕES<input name="sessionStart" type="date" required></label>
         <label>FINAL DAS SESSÕES<input name="sessionEnd" type="date" required></label>
         <label class="full clinical-evolution-field">
-          <span class="clinical-evolution-heading"><span>EVOLUÇÃO</span><button class="secondary clinical-suggestion-trigger" type="button" id="openClinicalSuggestions">Sugestão de quadro clínico</button></span>
+          <span class="clinical-evolution-heading"><span>CONDUTA</span><button class="secondary clinical-suggestion-trigger" type="button" id="openClinicalSuggestions">Sugestão de quadro clínico</button></span>
           <div class="clinical-evolution-composer">
             <p>Este conteúdo aparecerá depois do protocolo proposto.</p>
-            <textarea name="evolution" rows="4" required placeholder="Descreva a evolução clínica do paciente"></textarea>
+            <textarea name="evolution" rows="4" required placeholder="Quais condutas foram realizadas no tratamento do paciente?"></textarea>
           </div>
         </label>
         <label>DATA DO RELATÓRIO<input name="reportDate" type="date" readonly></label>
@@ -492,7 +493,7 @@
 
   <dialog id="clinicalSuggestionDialog" class="clinical-suggestion-dialog">
     <div class="clinical-suggestion-panel">
-      <div class="dialog-head"><div><p class="eyebrow">BASES CLÍNICAS</p><h2>Sugestão de quadro clínico</h2><span>Escolha uma base e confirme para levá-la ao campo Evolução.</span></div><button class="icon-button" type="button" id="closeClinicalSuggestions" aria-label="Fechar">×</button></div>
+      <div class="dialog-head"><div><p class="eyebrow">BASES CLÍNICAS</p><h2>Sugestão de quadro clínico</h2><span>Escolha uma base e confirme para levá-la ao campo Conduta.</span></div><button class="icon-button" type="button" id="closeClinicalSuggestions" aria-label="Fechar">×</button></div>
       <div class="clinical-suggestion-toolbar">
         <label>Pesquisar sugestão<input id="clinicalSuggestionSearch" type="search" placeholder="Digite o título"></label>
         <button class="primary admin-only" id="newClinicalSuggestion" type="button" hidden>＋ Nova sugestão</button>
@@ -506,7 +507,7 @@
               <button class="secondary" id="editClinicalSuggestion" type="button">Editar</button>
               <button class="danger-button" id="deleteClinicalSuggestion" type="button">Remover</button>
             </div>
-            <button class="primary" id="applyClinicalSuggestion" type="button" disabled>Confirmar e usar na Evolução</button>
+            <button class="primary" id="applyClinicalSuggestion" type="button" disabled>Confirmar e usar na Conduta</button>
           </div>
         </section>
       </div>
@@ -702,7 +703,7 @@
       </div>
     </div>
   </section>
-  <script type="module" src="script.js?v=20261204-02"></script>
+  <script type="module" src="script.js?v=20261204-03"></script>
 <!-- publicação: calendário sem semana excedente 2026-11-10-04 -->
 <datalist id="reportProfessionalOptions"></datalist>
 </body>
