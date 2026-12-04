@@ -1252,11 +1252,11 @@ async function openIndividualAccess(user,profile){
  panel.showModal();
  if(!profile.activated){
   const form=document.createElement('form'),label=document.createElement('label'),input=document.createElement('input'),submit=document.createElement('button');
-  label.textContent='Código fornecido pela Administração ';input.required=true;input.autocomplete='one-time-code';input.maxLength=128;label.append(input);
+  label.textContent='Código fornecido pela Administração ';input.required=true;input.autocomplete='one-time-code';input.maxLength=5;input.minLength=5;input.pattern='[A-HJ-NP-Z2-9]{5}|[a-hj-np-z2-9]{5}';label.append(input);
   submit.type='submit';submit.textContent='Ativar acesso';form.append(label,submit);panel.insertBefore(form,out);
   form.onsubmit=async event=>{
    event.preventDefault();submit.disabled=true;
-   try{await updateDoc(doc(db,'usuarios',user.uid),{activated:true,activationProof:input.value.trim()});panel.close();panel.remove();await openIndividualAccess(user,{...profile,activated:true});}
+   try{await updateDoc(doc(db,'usuarios',user.uid),{activated:true,activationProof:input.value.trim().toUpperCase()});panel.close();panel.remove();await openIndividualAccess(user,{...profile,activated:true});}
    catch(error){out.textContent='Não foi possível ativar. Confira o código ou peça à Administração um novo.';}
    finally{submit.disabled=false;}
   };
@@ -1512,19 +1512,30 @@ if(professionalProfileDialog){
  professionalProfileDialog.addEventListener('close',clearInvite);
  inviteButton.addEventListener('click',async()=>{
   if(!profileId||!currentUserIsAdmin||!adminFunctionsEnabled)return;
-  if(!confirm('Gerar convite para esta ficha? Isso substitui o convite anterior. A ativação ainda não está liberada.'))return;
   const target=profileId;
+  const person=therapists.find(item=>item.id===target);
+  if(!person||person.active===false){showToast('Selecione um profissional ativo.');return;}
+  const uid=prompt('Cole o UID da conta individual já vinculada a esta ficha:')?.trim();
+  if(!uid)return;
+  if(!/^[a-zA-Z0-9_-]{1,128}$/.test(uid)){showToast('UID inválido.');return;}
+  if(!confirm('Gerar um novo código para '+person.name+'? O código anterior deixará de funcionar.'))return;
   clearInvite();inviteButton.disabled=true;
   try{
-   const {data}=await httpsCallable(functions,'adminCreateProfessionalInvite')({professionalId:target});
+   const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+   const bytes=crypto.getRandomValues(new Uint8Array(5));
+   const code=Array.from(bytes,n=>alphabet[n&31]).join('');
+   await runTransaction(db,async tx=>{
+    const snapshot=await tx.get(doc(db,'usuarios',uid));
+    const linked=snapshot.data();
+    if(linked?.role!=='profissional'||linked.activated!==false||linked.professionalName!==person.name)throw new Error('A conta precisa estar vinculada a esta ficha e aguardando ativação.');
+    await tx.set(doc(db,'ativacoesProfissionais',uid),{code,expiresAt:new Date(Date.now()+30*60*1000)});
+   });
    if(!professionalProfileDialog.open||profileId!==target)return;
-   const url=new URL(location.pathname,location.origin);
-   url.hash='convite='+encodeURIComponent(data.code);
-   inviteResult.querySelector('#professionalInviteLink').value=url.href;
-   inviteResult.querySelector('#professionalInviteCode').value=data.code;
-   inviteResult.querySelector('#professionalInviteStatus').textContent='Convite gerado, mas ainda não aceita cadastro. Não envie antes de liberar a ativação.';
+   inviteResult.querySelector('#professionalInviteLink').value=new URL(location.pathname,location.origin).href;
+   inviteResult.querySelector('#professionalInviteCode').value=code;
+   inviteResult.querySelector('#professionalInviteStatus').textContent='Código de primeiro acesso: válido por 30 minutos, somente para a conta vinculada.';
    inviteResult.hidden=false;
-  }catch(error){showToast(error.code==='functions/not-found'?'A função de convites ainda não foi publicada no Firebase.':error.message||'Não foi possível gerar o convite.');}
+  }catch(error){showToast(error.code==='permission-denied'?'Confira se as regras de acesso individual foram publicadas e se a conta é administradora.':error.message||'Não foi possível gerar o código.');}
   finally{inviteButton.disabled=false;}
  });
  const cep=profileForm.elements.zip;
