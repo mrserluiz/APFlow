@@ -651,7 +651,7 @@
 <nav class="pp-subnav" aria-label="Áreas complementares"><button type="button" class="secondary" data-profile-subsection="6" aria-pressed="false">Propriedades</button><button type="button" class="secondary" data-profile-subsection="7" aria-pressed="false">Assinatura digital</button><button type="button" class="secondary" data-profile-subsection="8" aria-pressed="false">Observações gerais</button><button type="button" class="secondary" data-profile-subsection="10" aria-pressed="false">Limites</button><button type="button" class="secondary" data-profile-subsection="11" aria-pressed="false">Perfil IA</button></nav>
 <section class="pp-panel" id="professionalSubpanel"><h3>Propriedades</h3><div id="professionalProperties"><p>Dados administrativos; estas preferências ainda não alteram a agenda ou o prontuário.</p><div class="pp-row" style="--tracks:repeat(4,minmax(0,1fr))"><label>Médico responsável<input name="responsible" type="text" maxlength="150"></label><label>Código da especialidade<input name="specialtyCode" type="text" maxlength="150"></label><label>Pasta<input name="folder" type="text" maxlength="150"></label><label>Especialidade PEP<input name="pepSpecialty" type="text" maxlength="150"></label></div></div><label id="professionalNotes" hidden>Observações gerais<textarea name="notes" rows="4" maxlength="4000"></textarea></label><p id="professionalSubFuture" hidden>Área reservada para uma atualização futura.</p></section>
 <div class="dialog-actions"><button type="button" class="secondary" id="closeProfessionalProfile">Cancelar</button><button type="submit" class="primary">Salvar ficha</button><button type="button" class="secondary" id="generateProfessionalInvite">Gerar código</button></div>
-</form><section id="professionalInviteResult" class="pp-panel" hidden aria-live="polite"><p id="professionalInviteStatus"></p><label>Link da tela de login (opcional)<input id="professionalInviteLink" readonly></label><label>Código<input id="professionalInviteCode" readonly></label></section></div></div></dialog>
+</form><section id="professionalInviteResult" class="pp-panel" hidden aria-live="polite"><p id="professionalInviteStatus"></p><label>Link da tela de login (opcional)<input id="professionalInviteLink" readonly></label><label>Código<input id="professionalInviteCode" readonly></label><label>Mensagem para compartilhar<textarea id="professionalInviteMessage" readonly rows="7"></textarea></label><div class="dialog-actions"><button type="button" class="secondary" id="copyProfessionalInvite">Copiar mensagem</button><a id="shareProfessionalInvite" target="_blank" rel="noopener noreferrer">Compartilhar no WhatsApp</a></div></section></div></div></dialog>
   <dialog id="adminAccessDialog" class="admin-access-dialog">
     <form id="adminAccessForm">
       <div class="dialog-head">
@@ -703,7 +703,7 @@
       </div>
     </div>
   </section>
-  <script type="module" src="script.js?v=20261204-06"></script>
+  <script type="module" src="script.js?v=20261204-07"></script>
 <!-- publicação: calendário sem semana excedente 2026-11-10-04 -->
 <datalist id="reportProfessionalOptions"></datalist>
 </body>
