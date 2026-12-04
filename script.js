@@ -1151,13 +1151,45 @@ function applyAdminPreviewMode(preview){
  if(preview&&document.querySelector('.tool[data-view="administracao"]')?.classList.contains('active'))switchPage('inicio');
  showToast(preview?'Funções administrativas ocultadas.':'Funções administrativas reativadas.');
 }
+async function welcomeApoioAdmin(user){
+ const isCurrent=()=>auth.currentUser?.uid===user.uid&&currentUserIsAdmin&&adminFunctionsEnabled;
+ if(user.email?.trim().toLowerCase()!=='apoiofisiofit@gmail.com'||!isCurrent()||!matchMedia('(max-width: 1100px)').matches)return;
+ const popup=document.createElement('dialog');
+ popup.setAttribute('aria-label','Boas-vindas do Adm Apoio');
+ popup.style.cssText='width:min(420px,90vw);padding:24px;border:1px solid #bed0dc;border-radius:14px';
+ const message=document.createElement('p');message.style.whiteSpace='pre-line';message.setAttribute('role','status');message.textContent='Bem-vindo, Adm Apoio.';
+ const skip=document.createElement('button');skip.type='button';skip.className='primary';skip.textContent='Ir para Agendas';
+ popup.append(message,skip);document.body.append(popup);
+ const timers=[];
+ popup.addEventListener('close',()=>{timers.forEach(clearTimeout);popup.remove();if(isCurrent())switchPage('agendas');});
+ skip.onclick=()=>popup.close();popup.showModal();
+ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const fade=async frames=>{if(!reduced&&popup.open)await message.animate(frames,{duration:240}).finished};
+ void fade([{opacity:0},{opacity:1}]);
+ const fields=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));
+ const today=fields.year+'-'+fields.month+'-'+fields.day;
+ const [agenda,pending]=await Promise.allSettled([
+  getDocs(query(collection(db,'agendamentos'),where('date','==',today))),
+  getDocs(query(collection(db,'relatorios'),where('status','in',['aguardando','confeccao'])))
+ ]);
+ await wait(900);
+ if(!popup.open||!isCurrent())return;
+ const patients=agenda.status==='fulfilled'?new Set(agenda.value.docs.map(doc=>doc.data()).filter(a=>a.patient&&!a.cancelled&&!a.locked).map(a=>String(a.patientId||a.code||a.patient).trim().toLowerCase())).size:null;
+ const total=pending.status==='fulfilled'?pending.value.size:null;
+ await fade([{opacity:1},{opacity:0}]);
+ if(!popup.open||!isCurrent())return;
+ message.textContent=(patients===null?'Total de pacientes indisponível.':`Hoje: ${patients} ${patients===1?'paciente agendado':'pacientes agendados'} em todas as agendas.`)+'\n'+(total===null?'Total de relatórios indisponível.':`${total} ${total===1?'relatório pendente':'relatórios pendentes'} na clínica.`);
+ await fade([{opacity:0},{opacity:1}]);
+ timers.push(setTimeout(async()=>{await fade([{opacity:1},{opacity:0}]);if(popup.open)popup.close()},3200));
+}
 async function revealApp(user){
  loginScreen.classList.add('hidden');document.querySelector('.user-area strong').textContent=user.displayName||'Equipe APFlow';setConnection(true,'Firebase conectado');
  if(!firestoreConnected){firestoreConnected=true;connectFirestore()}
  if(!therapistsConnected){therapistsConnected=true;connectProcedures();connectTherapists()}
  connectPortals();
- try{const profile=await getDoc(doc(db,'usuarios',user.uid));if(profile.exists()){currentUserRole=profile.data().role||'equipe';if(currentUserRole==='admin'){currentUserIsAdmin=true;document.querySelector('#adminModeToggle').hidden=false;connectAdminUsers();applyAdminPreviewMode(localStorage.getItem('apflow.adminPreview')==='true');if(adminFunctionsEnabled)switchPage(localStorage.getItem('apflow.activePage')||'inicio',false)}}}catch(error){console.error('Perfil indisponível:',error)}
- applyReportRolePermissions();startReportReminderSchedule();
+ try{const profile=await getDoc(doc(db,'usuarios',user.uid));if(profile.exists()){currentUserRole=profile.data().role||'equipe';if(currentUserRole==='admin'){currentUserIsAdmin=true;if(user.email?.trim().toLowerCase()==='apoiofisiofit@gmail.com')document.querySelector('.user-area strong').textContent='Adm Apoio';document.querySelector('#adminModeToggle').hidden=false;connectAdminUsers();applyAdminPreviewMode(localStorage.getItem('apflow.adminPreview')==='true');if(adminFunctionsEnabled)switchPage(localStorage.getItem('apflow.activePage')||'inicio',false)}}}catch(error){console.error('Perfil indisponível:',error)}
+ applyReportRolePermissions();startReportReminderSchedule();void welcomeApoioAdmin(user).catch(console.error);
 }
 function showLogin(){loginScreen.classList.remove('hidden');setConnection(false,'Aguardando acesso');setTimeout(()=>loginForm.elements.username.focus(),50)}
 
