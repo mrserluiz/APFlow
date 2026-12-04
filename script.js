@@ -1219,7 +1219,18 @@ loginForm.addEventListener('submit',async event=>{
  finally{button.disabled=false;button.textContent='Entrar'}
 });
 
+function generateProfessionalAccessCode(){
+ const digits=[];
+ while(digits.length<6){
+  for(const byte of crypto.getRandomValues(new Uint8Array(16))){
+   if(byte<250)digits.push(String(byte%10));
+   if(digits.length===6)break;
+  }
+ }
+ return digits.join('');
+}
 async function redeemProfessionalInvite(user,code,name,username){
+ if(!/^[0-9]{6}$/.test(code))throw new Error('invalid-invite');
  const inviteHash=await hashText(code);
  return runTransaction(db,async tx=>{
   const inviteRef=doc(db,'convitesProfissionais',inviteHash);
@@ -1241,7 +1252,7 @@ registerForm.addEventListener('submit',async event=>{
  error.textContent='';button.disabled=true;button.textContent='Vinculando conta...';registrationInProgress=true;
  let completed=false;
  try{
-   const individual=code.length===5;
+   const individual=/^[0-9]{6}$/.test(code);
    if(!individual&&await hashText(code)!==accessCodeHash)throw new Error('invalid-code');
    const username=data.get('username').trim();if(internalEmail(username)==='@apflow.local')throw new Error('invalid-username');
    const recoveryEmail=normalizeEmail(data.get('email'));if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recoveryEmail))throw new Error('invalid-recovery-email');
@@ -1296,7 +1307,7 @@ async function openIndividualAccess(user,profile){
  panel.showModal();
  if(!profile.activated){
   const form=document.createElement('form'),label=document.createElement('label'),input=document.createElement('input'),submit=document.createElement('button');
-  label.textContent='Código fornecido pela Administração ';input.required=true;input.autocomplete='one-time-code';input.maxLength=5;input.minLength=5;input.pattern='[A-HJ-NP-Z2-9]{5}|[a-hj-np-z2-9]{5}';label.append(input);
+  label.textContent='Código fornecido pela Administração ';input.required=true;input.autocomplete='one-time-code';input.maxLength=6;input.minLength=6;input.inputMode='numeric';input.pattern='[0-9]{6}';label.append(input);
   submit.type='submit';submit.textContent='Ativar acesso';form.append(label,submit);panel.insertBefore(form,out);
   form.onsubmit=async event=>{
    event.preventDefault();submit.disabled=true;
@@ -1575,9 +1586,7 @@ if(professionalProfileDialog){
   if(!confirm('Gerar código para '+person.name+'? O código anterior deixará de funcionar.'))return;
   clearInvite();inviteButton.disabled=true;
   try{
-   const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-   const bytes=crypto.getRandomValues(new Uint8Array(5));
-   const code=Array.from(bytes,n=>alphabet[n&31]).join('');
+   const code=generateProfessionalAccessCode();
    const inviteHash=await hashText(code);
    await runTransaction(db,async tx=>{
     const accessRef=doc(db,'acessosProfissionais',target);

@@ -11,7 +11,10 @@ const normalizeEmail=email=>String(email||'').trim().toLowerCase();
 const factory=new Function('db','hashText','normalizeEmail','runTransaction','doc','serverTimestamp',body+';return redeemProfessionalInvite;');
 const make=db=>factory(db,hashText,normalizeEmail,runTransaction,doc,serverTimestamp);
 const email='professional@example.test',uid='professional-1',id='alan';
-const hash=await hashText('ABCDE');
+const hash=await hashText('012345');
+const generatorBody=source.slice(source.indexOf('function generateProfessionalAccessCode'),source.indexOf('async function redeemProfessionalInvite'));
+const generate=new Function('crypto',generatorBody+';return generateProfessionalAccessCode;')({getRandomValues(bytes){bytes.set([250,251,255,0,1,2,3,4,5]);return bytes;}});
+assert.equal(generate(),'012345','Generator must preserve leading zeroes and reject biased samples');
 const user={uid,email};
 let n=0;
 async function test(name,fn){await fn();console.log('PASS',++n,name);}
@@ -30,7 +33,7 @@ async function seed(overrides={}){
  });
 }
 const db=env.authenticatedContext(uid,{email}).firestore();
-const redeem=()=>make(db)(user,'ABCDE','Profissional','profissional');
+const redeem=()=>make(db)(user,'012345','Profissional','profissional');
 try{
  await seed();
  await test('valid code links existing professional ID and email',async()=>{
@@ -55,7 +58,7 @@ try{
  await seed();
  await test('email is chosen by the professional during signup',async()=>{
   const chosenEmail='chosen@example.test';
-  const profile=await assertSucceeds(make(env.authenticatedContext('chosen',{email:chosenEmail}).firestore())({uid:'chosen',email:chosenEmail},'ABCDE','Chosen','chosen'));
+  const profile=await assertSucceeds(make(env.authenticatedContext('chosen',{email:chosenEmail}).firestore())({uid:'chosen',email:chosenEmail},'012345','Chosen','chosen'));
   assert.equal(profile.email,chosenEmail);
  });
  await seed({expiresAt:Timestamp.fromMillis(Date.now()-1000)});
@@ -79,7 +82,7 @@ try{
  await seed();
  await test('two concurrent claimants cannot both link the same ficha',async()=>{
   const otherDb=env.authenticatedContext('second',{email}).firestore();
-  const results=await Promise.allSettled([redeem(),make(otherDb)({uid:'second',email},'ABCDE','Second','second')]);
+  const results=await Promise.allSettled([redeem(),make(otherDb)({uid:'second',email},'012345','Second','second')]);
   if(results.filter(r=>r.status==='fulfilled').length!==1)throw Error('Expected exactly one winner');
  });
  await seed();
