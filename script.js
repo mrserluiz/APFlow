@@ -1508,8 +1508,21 @@ if(professionalProfileDialog){
   inviteResult.hidden=true;
   inviteResult.querySelector('#professionalInviteLink').value='';
   inviteResult.querySelector('#professionalInviteCode').value='';
+  inviteResult.querySelector('#professionalInviteMessage').value='';
+  inviteResult.querySelector('#shareProfessionalInvite').removeAttribute('href');
  };
  professionalProfileDialog.addEventListener('close',clearInvite);
+ inviteResult.querySelector('#copyProfessionalInvite').addEventListener('click',async()=>{
+  const field=inviteResult.querySelector('#professionalInviteMessage');
+  if(!field.value)return;
+  try{
+   await navigator.clipboard.writeText(field.value);
+   showToast('Mensagem copiada.');
+  }catch(error){
+   field.focus();field.select();
+   showToast('Selecione e copie a mensagem exibida.');
+  }
+ });
  inviteButton.addEventListener('click',async()=>{
   if(!profileId||!currentUserIsAdmin||!adminFunctionsEnabled)return;
   const target=profileId;
@@ -1531,7 +1544,11 @@ if(professionalProfileDialog){
     await tx.set(doc(db,'ativacoesProfissionais',uid),{code,expiresAt:new Date(Date.now()+12*60*60*1000)});
    });
    if(!professionalProfileDialog.open||profileId!==target)return;
-   inviteResult.querySelector('#professionalInviteLink').value=new URL(location.pathname,location.origin).href;
+   const loginUrl=new URL(location.pathname,location.origin).href;
+   const message=`USE O SEU CÓDIGO: ${code}\nACESSE O APFLOW EM:\n${loginUrl}\n\nCódigo válido por 12 horas. Use a conta vinculada pelo administrador.`;
+   inviteResult.querySelector('#professionalInviteLink').value=loginUrl;
+   inviteResult.querySelector('#professionalInviteMessage').value=message;
+   inviteResult.querySelector('#shareProfessionalInvite').href='https://wa.me/?text='+encodeURIComponent(message);
    inviteResult.querySelector('#professionalInviteCode').value=code;
    inviteResult.querySelector('#professionalInviteStatus').textContent='Código de primeiro acesso: válido por 12 horas, somente para a conta vinculada.';
    inviteResult.hidden=false;
