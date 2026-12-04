@@ -24,7 +24,6 @@ service cloud.firestore {
       let access = get(/databases/$(database)/documents/acessosProfissionais/$(invite.professionalId)).data;
       return invite.status == 'pendente'
         && invite.expiresAt > request.time
-        && invite.email == request.auth.token.email
         && access.inviteHash == hash
         && !('uid' in access)
         && get(/databases/$(database)/documents/profissionais/$(invite.professionalId)).data.get('active', true) == true;
@@ -83,7 +82,7 @@ service cloud.firestore {
 
 
     match /convitesProfissionais/{hash} {
-      allow get: if isAdmin() || (request.auth != null && resource.data.email == request.auth.token.email);
+      allow get: if isAdmin() || (request.auth != null && currentInvite(hash));
       allow list: if isAdmin();
       allow create, delete: if isAdmin();
       allow update: if isAdmin() || (
@@ -97,14 +96,15 @@ service cloud.firestore {
     }
     match /acessosProfissionais/{professionalId} {
       allow get: if isAdmin() || (
-        request.auth != null && resource.data.email == request.auth.token.email
+        request.auth != null && resource.data.get('uid', '') == request.auth.uid
       );
       allow list: if isAdmin();
       allow create, delete: if isAdmin();
       allow update: if isAdmin() || (
         request.auth != null && currentInvite(resource.data.inviteHash)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid','email'])
         && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
         && claimedInvite(resource.data.inviteHash)
         && getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.professionalId == professionalId
         && getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.inviteHash == resource.data.inviteHash

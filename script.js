@@ -1206,7 +1206,7 @@ function showLogin(){loginScreen.classList.remove('hidden');setConnection(false,
 codeInputs.forEach((input,index)=>{
  input.addEventListener('input',()=>{input.value=input.value.replace(/[^a-z0-9]/gi,'').toUpperCase();if(input.value&&codeInputs[index+1])codeInputs[index+1].focus()});
  input.addEventListener('keydown',event=>{if(event.key==='Backspace'&&!input.value&&codeInputs[index-1])codeInputs[index-1].focus()});
- input.addEventListener('paste',event=>{event.preventDefault();const pasted=event.clipboardData.getData('text').replace(/[^a-z0-9]/gi,'').toUpperCase().slice(0,6);[...pasted].forEach((char,i)=>{if(codeInputs[i])codeInputs[i].value=char});codeInputs[Math.min(pasted.length,5)].focus()});
+ input.addEventListener('paste',event=>{event.preventDefault();const pasted=event.clipboardData.getData('text').replace(/[^a-z0-9]/gi,'').toUpperCase().slice(0,6);codeInputs.forEach(field=>field.value='');[...pasted].forEach((char,i)=>{if(codeInputs[i])codeInputs[i].value=char});codeInputs[Math.min(pasted.length,5)].focus()});
 });
 
 loginForm.addEventListener('submit',async event=>{
@@ -1227,15 +1227,12 @@ async function redeemProfessionalInvite(user,code,name,username){
   const [inviteSnapshot,userSnapshot]=await Promise.all([tx.get(inviteRef),tx.get(userRef)]);
   const invite=inviteSnapshot.data();
   if(userSnapshot.exists())throw new Error('profile-already-linked');
-  if(!invite||invite.status!=='pendente'||invite.expiresAt.toMillis()<=Date.now()||invite.email!==normalizeEmail(user.email))throw new Error('invalid-invite');
+  if(!invite||invite.status!=='pendente'||invite.expiresAt.toMillis()<=Date.now())throw new Error('invalid-invite');
   const accessRef=doc(db,'acessosProfissionais',invite.professionalId);
-  const accessSnapshot=await tx.get(accessRef);
-  const access=accessSnapshot.data();
-  if(!access||access.inviteHash!==inviteHash||access.uid)throw new Error('invalid-invite');
   const profile={name,username:username.toLowerCase(),email:normalizeEmail(user.email),recoveryEmail:normalizeEmail(user.email),role:'profissional',activated:true,professionalId:invite.professionalId,professionalName:invite.professionalName,inviteHash,createdAt:serverTimestamp()};
   tx.set(userRef,profile);
   tx.update(inviteRef,{status:'utilizado',usedBy:user.uid,usedAt:serverTimestamp()});
-  tx.update(accessRef,{uid:user.uid});
+  tx.update(accessRef,{uid:user.uid,email:normalizeEmail(user.email)});
   return profile;
  });
 }
@@ -1264,7 +1261,7 @@ registerForm.addEventListener('submit',async event=>{
    registerForm.reset();completed=true;showToast(individual?'E-mail vinculado à ficha. Acesso individual ativado.':'Conta criada com sucesso.');
  }catch(reason){
    console.error('Falha ao vincular conta:',reason);
-   const messages={'invalid-code':'Código de cadastro incorreto.','invalid-invite':'Código inválido, expirado, já utilizado ou destinado a outro e-mail.','profile-already-linked':'Este e-mail já possui um perfil. Entre normalmente ou procure a Administração.','invalid-username':'Digite um usuário válido.','invalid-recovery-email':'Digite um e-mail válido.'};
+   const messages={'invalid-code':'Código de cadastro incorreto.','invalid-invite':'Código inválido, expirado ou já utilizado.','profile-already-linked':'Este e-mail já possui um perfil. Entre normalmente ou procure a Administração.','invalid-username':'Digite um usuário válido.','invalid-recovery-email':'Digite um e-mail válido.'};
    error.textContent=messages[reason.message]||(reason.code==='permission-denied'?'Vínculo não autorizado. Confira o código, o e-mail e a publicação das regras do Firebase.':firebaseMessage(reason));
    if(auth.currentUser)await signOut(auth).catch(()=>{});
  }finally{
@@ -1575,13 +1572,7 @@ if(professionalProfileDialog){
   const target=profileId;
   const person=therapists.find(item=>item.id===target);
   if(!person||person.active===false){showToast('Selecione um profissional ativo.');return;}
-  let privateEmail='';
-  try{privateEmail=(await getDoc(doc(db,'fichasProfissionais',target))).data()?.email1||'';}catch(error){showToast('Não foi possível consultar o e-mail da ficha.');return;}
-  const emailInput=prompt('E-mail do profissional que receberá acesso a esta ficha:',privateEmail);
-  if(emailInput===null)return;
-  const email=normalizeEmail(emailInput);
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){showToast('Informe um e-mail válido.');return;}
-  if(!confirm('Gerar código para '+person.name+' ('+email+')? O código anterior deixará de funcionar.'))return;
+  if(!confirm('Gerar código para '+person.name+'? O código anterior deixará de funcionar.'))return;
   clearInvite();inviteButton.disabled=true;
   try{
    const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1597,17 +1588,17 @@ if(professionalProfileDialog){
     if(accessSnapshot.data()?.uid)throw new Error('Esta ficha já possui uma conta vinculada. Altere o acesso em Usuários e cargos.');
     if(inviteSnapshot.exists())throw new Error('Gere novamente para obter outro código.');
     if(!professionalSnapshot.exists())tx.set(professionalRef,{name:person.name,profession:person.profession||procedureName(person),scheduleGroup:procedureName(person),agendaColumns:agendaColumnCount(person),active:true});
-    tx.set(inviteRef,{professionalId:target,professionalName:person.name,email,status:'pendente',expiresAt:new Date(Date.now()+12*60*60*1000),createdAt:serverTimestamp()});
-    tx.set(accessRef,{inviteHash,email});
+    tx.set(inviteRef,{professionalId:target,professionalName:person.name,status:'pendente',expiresAt:new Date(Date.now()+12*60*60*1000),createdAt:serverTimestamp()});
+    tx.set(accessRef,{inviteHash});
    });
    if(!professionalProfileDialog.open||profileId!==target)return;
    const loginUrl=new URL(location.pathname,location.origin).href;
-   const message=`USE O SEU CÓDIGO: ${code}\nE CRIE SUA CONTA EM:\n${loginUrl}\n\nCódigo válido por 12 horas. Cadastre-se com o e-mail: ${email}.`;
+   const message=`USE O SEU CÓDIGO: ${code}\nE CRIE SUA CONTA EM:\n${loginUrl}\n\nCódigo válido por 12 horas. Informe seu e-mail e este código no cadastro para vincular sua conta à ficha do profissional.`;
    inviteResult.querySelector('#professionalInviteLink').value=loginUrl;
    inviteResult.querySelector('#professionalInviteMessage').value=message;
    inviteResult.querySelector('#shareProfessionalInvite').href='https://wa.me/?text='+encodeURIComponent(message);
    inviteResult.querySelector('#professionalInviteCode').value=code;
-   inviteResult.querySelector('#professionalInviteStatus').textContent=`Código válido por 12 horas, de uso único e exclusivo para ${email}.`;
+   inviteResult.querySelector('#professionalInviteStatus').textContent=`Código válido por 12 horas e de uso único. O e-mail será vinculado ao preencher o cadastro.`;
    inviteResult.hidden=false;
   }catch(error){showToast(error.code==='permission-denied'?'Confira se as regras de acesso individual foram publicadas e se a conta é administradora.':error.message||'Não foi possível gerar o código.');}
   finally{inviteButton.disabled=false;}

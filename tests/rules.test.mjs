@@ -21,8 +21,8 @@ async function seed(overrides={}){
   const db=context.firestore();
   await setDoc(doc(db,'usuarios/admin'),{role:'admin',name:'Admin'});
   await setDoc(doc(db,'profissionais',id),{name:'Dr. Alan',active:true});
-  await setDoc(doc(db,'convitesProfissionais',hash),{professionalId:id,professionalName:'Dr. Alan',email,status:'pendente',expiresAt:Timestamp.fromMillis(Date.now()+43200000),...overrides});
-  await setDoc(doc(db,'acessosProfissionais',id),{inviteHash:hash,email});
+  await setDoc(doc(db,'convitesProfissionais',hash),{professionalId:id,professionalName:'Dr. Alan',status:'pendente',expiresAt:Timestamp.fromMillis(Date.now()+43200000),...overrides});
+  await setDoc(doc(db,'acessosProfissionais',id),{inviteHash:hash});
   await setDoc(doc(db,'agendamentos/own'),{professional:'Dr. Alan',date:'2026-12-04',patient:'Teste'});
   await setDoc(doc(db,'agendamentos/other'),{professional:'Outra pessoa',date:'2026-12-04',patient:'Teste 2'});
   await setDoc(doc(db,'relatorios/own'),{therapist:'Dr. Alan',status:'aguardando',patient:'Teste'});
@@ -53,13 +53,19 @@ try{
  });
  await test('same code cannot be reused',()=>assert.rejects(redeem()));
  await seed();
- await test('wrong email denied',()=>assertFails(make(env.authenticatedContext('wrong',{email:'wrong@example.test'}).firestore())({uid:'wrong',email:'wrong@example.test'},'ABCDE','X','x')));
+ await test('email is chosen by the professional during signup',async()=>{
+  const chosenEmail='chosen@example.test';
+  const profile=await assertSucceeds(make(env.authenticatedContext('chosen',{email:chosenEmail}).firestore())({uid:'chosen',email:chosenEmail},'ABCDE','Chosen','chosen'));
+  assert.equal(profile.email,chosenEmail);
+ });
  await seed({expiresAt:Timestamp.fromMillis(Date.now()-1000)});
  await test('expired code denied',()=>assertFails(redeem()));
  await seed();
- await env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'acessosProfissionais',id),{inviteHash:'new-code',email}));
+ await env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'acessosProfissionais',id),{inviteHash:'new-code'}));
  await test('replaced code denied',()=>assertFails(redeem()));
  await seed();
+ await test('unlinked user cannot read access pointers or discover code hashes',()=>assertFails(getDoc(doc(db,'acessosProfissionais',id))));
+ await test('invalid code cannot read invitation',()=>assertFails(getDoc(doc(db,'convitesProfissionais','invalid'))));
  await test('profile creation without consuming invite denied',()=>assertFails(setDoc(doc(db,'usuarios',uid),{name:'X',username:'x',email,recoveryEmail:email,role:'profissional',activated:true,professionalId:id,professionalName:'Dr. Alan',inviteHash:hash,createdAt:serverTimestamp()})));
  await test('self-created admin denied',()=>assertFails(setDoc(doc(db,'usuarios',uid),{role:'admin',username:'admin'})));
  await test('unauthenticated access denied',()=>assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),'convitesProfissionais',hash))));
