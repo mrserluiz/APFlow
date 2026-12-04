@@ -1434,6 +1434,31 @@ const professionalProfileDialog=document.querySelector('#professionalProfileDial
 if(professionalProfileDialog){
  const profileForm=document.querySelector('#professionalProfileForm');
  let profileId=null;
+ const inviteButton=document.querySelector('#generateProfessionalInvite');
+ const inviteResult=document.querySelector('#professionalInviteResult');
+ const clearInvite=()=>{
+  inviteResult.hidden=true;
+  inviteResult.querySelector('#professionalInviteLink').value='';
+  inviteResult.querySelector('#professionalInviteCode').value='';
+ };
+ professionalProfileDialog.addEventListener('close',clearInvite);
+ inviteButton.addEventListener('click',async()=>{
+  if(!profileId||!currentUserIsAdmin||!adminFunctionsEnabled)return;
+  if(!confirm('Gerar convite para esta ficha? Isso substitui o convite anterior. A ativação ainda não está liberada.'))return;
+  const target=profileId;
+  clearInvite();inviteButton.disabled=true;
+  try{
+   const {data}=await httpsCallable(functions,'adminCreateProfessionalInvite')({professionalId:target});
+   if(!professionalProfileDialog.open||profileId!==target)return;
+   const url=new URL(location.pathname,location.origin);
+   url.hash='convite='+encodeURIComponent(data.code);
+   inviteResult.querySelector('#professionalInviteLink').value=url.href;
+   inviteResult.querySelector('#professionalInviteCode').value=data.code;
+   inviteResult.querySelector('#professionalInviteStatus').textContent='Convite gerado, mas ainda não aceita cadastro. Não envie antes de liberar a ativação.';
+   inviteResult.hidden=false;
+  }catch(error){showToast(error.code==='functions/not-found'?'A função de convites ainda não foi publicada no Firebase.':error.message||'Não foi possível gerar o convite.');}
+  finally{inviteButton.disabled=false;}
+ });
  const cep=profileForm.elements.zip;
  let professionalCepRequest;
  cep.addEventListener('input',async()=>{
@@ -1506,6 +1531,7 @@ if(professionalProfileDialog){
   privateReady=false;
   const message=professionalProfileDialog.querySelector('#professionalPrivateStatus');
   message.hidden=false;message.textContent='Carregando dados restritos…';
+  clearInvite();
   profileId=person.id;
   profileForm.reset();
   selectProfileSection(0);
@@ -1594,4 +1620,9 @@ updateSelectedDate();renderCalendar();resetAgendaMode();render();switchPage(loca
   window.addEventListener('resize',place);
   refresh();
  }
+}
+
+if(location.hash.startsWith('#convite=')){
+ history.replaceState(null,'',location.pathname+location.search);
+ const notice=document.createElement('p');notice.setAttribute('role','status');notice.textContent='A ativação de convites profissionais ainda não está disponível.';loginForm.before(notice);
 }
