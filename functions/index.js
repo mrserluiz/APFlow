@@ -41,3 +41,26 @@ exports.adminUpdateUserAccess=onCall({region:'southamerica-east1'},async request
   throw new HttpsError('internal','Não foi possível atualizar o acesso.');
  }
 });
+
+const {randomBytes,createHash}=require('node:crypto');
+
+exports.adminCreateProfessionalInvite=onCall({region:'southamerica-east1'},async request=>{
+ if(!request.auth)throw new HttpsError('unauthenticated','Faça login para continuar.');
+ const id=request.data?.professionalId;
+ if(typeof id!=='string'||!/^[-_a-zA-Z0-9]{1,128}$/.test(id))throw new HttpsError('invalid-argument','Ficha inválida.');
+ const db=getFirestore();
+ const code=randomBytes(24).toString('base64url');
+ const codeHash=createHash('sha256').update(code).digest('hex');
+ const expiresAt=Date.now()+24*60*60*1000;
+ await db.runTransaction(async tx=>{
+  const [admin,professional]=await tx.getAll(db.doc('usuarios/'+request.auth.uid),db.doc('profissionais/'+id));
+  if(admin.data()?.role!=='admin')throw new HttpsError('permission-denied','Apenas administradores podem gerar convites.');
+  if(!professional.exists)throw new HttpsError('failed-precondition','Salve a ficha do profissional antes de gerar o convite.');
+  if(professional.data().active===false)throw new HttpsError('failed-precondition','Reative o profissional antes de gerar o convite.');
+  tx.set(db.doc('convitesProfissionais/'+id),{
+   professionalId:id,codeHash,expiresAt:new Date(expiresAt),status:'pendenteAtivacao',
+   createdBy:request.auth.uid,createdAt:FieldValue.serverTimestamp()
+  });
+ });
+ return {code,expiresAt};
+});
