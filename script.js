@@ -1528,12 +1528,12 @@ if(professionalProfileDialog){
     const snapshot=await tx.get(doc(db,'usuarios',uid));
     const linked=snapshot.data();
     if(linked?.role!=='profissional'||linked.activated!==false||linked.professionalName!==person.name)throw new Error('A conta precisa estar vinculada a esta ficha e aguardando ativação.');
-    await tx.set(doc(db,'ativacoesProfissionais',uid),{code,expiresAt:new Date(Date.now()+30*60*1000)});
+    await tx.set(doc(db,'ativacoesProfissionais',uid),{code,expiresAt:new Date(Date.now()+12*60*60*1000)});
    });
    if(!professionalProfileDialog.open||profileId!==target)return;
    inviteResult.querySelector('#professionalInviteLink').value=new URL(location.pathname,location.origin).href;
    inviteResult.querySelector('#professionalInviteCode').value=code;
-   inviteResult.querySelector('#professionalInviteStatus').textContent='Código de primeiro acesso: válido por 30 minutos, somente para a conta vinculada.';
+   inviteResult.querySelector('#professionalInviteStatus').textContent='Código de primeiro acesso: válido por 12 horas, somente para a conta vinculada.';
    inviteResult.hidden=false;
   }catch(error){showToast(error.code==='permission-denied'?'Confira se as regras de acesso individual foram publicadas e se a conta é administradora.':error.message||'Não foi possível gerar o código.');}
   finally{inviteButton.disabled=false;}
