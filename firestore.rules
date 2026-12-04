@@ -9,12 +9,44 @@ service cloud.firestore {
     }
 
     function staff() {
-      return request.auth != null && userRole() in ['admin','gerente','atendente','equipe','fisioterapeuta','medico','enfermagem','tecnico','financeiro'];
+      return request.auth != null && userRole() in ['admin','gerente','atendente','equipe','fisioterapeuta','medico','médico','enfermagem','tecnico','técnico','financeiro'];
     }
     function professionalOwns(name) {
       return userRole() == 'profissional'
         && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.activated == true
-        && name == get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.professionalName;
+        && name == get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.professionalName
+        && (!('professionalId' in get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data)
+          || (get(/databases/$(database)/documents/profissionais/$(get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.professionalId)).data.get('active', true) == true
+            && get(/databases/$(database)/documents/acessosProfissionais/$(get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.professionalId)).data.uid == request.auth.uid));
+    }
+    function currentInvite(hash) {
+      let invite = get(/databases/$(database)/documents/convitesProfissionais/$(hash)).data;
+      let access = get(/databases/$(database)/documents/acessosProfissionais/$(invite.professionalId)).data;
+      return invite.status == 'pendente'
+        && invite.expiresAt > request.time
+        && invite.email == request.auth.token.email
+        && access.inviteHash == hash
+        && !('uid' in access)
+        && get(/databases/$(database)/documents/profissionais/$(invite.professionalId)).data.get('active', true) == true;
+    }
+    function claimedInvite(hash) {
+      let invite = getAfter(/databases/$(database)/documents/convitesProfissionais/$(hash)).data;
+      return invite.status == 'utilizado' && invite.usedBy == request.auth.uid;
+    }
+    function canCreateProfessional() {
+      let profile = request.resource.data;
+      let invite = get(/databases/$(database)/documents/convitesProfissionais/$(profile.inviteHash)).data;
+      let access = getAfter(/databases/$(database)/documents/acessosProfissionais/$(invite.professionalId)).data;
+      return request.auth != null
+        && profile.keys().hasOnly(['name','username','email','recoveryEmail','role','activated','professionalId','professionalName','inviteHash','createdAt'])
+        && profile.name is string && profile.username is string
+        && profile.role == 'profissional' && profile.activated == true
+        && profile.email == request.auth.token.email && profile.recoveryEmail == profile.email
+        && profile.professionalId == invite.professionalId
+        && profile.professionalName == invite.professionalName
+        && profile.createdAt == request.time
+        && currentInvite(profile.inviteHash) && claimedInvite(profile.inviteHash)
+        && access.uid == request.auth.uid;
     }
     function validActivation(uid) {
       let key = get(/databases/$(database)/documents/ativacoesProfissionais/$(uid)).data;
@@ -42,11 +74,41 @@ service cloud.firestore {
     }
 
     match /usuarios/{userId} {
-      allow create: if isAdmin();
+      allow create: if isAdmin() || (request.auth != null && request.auth.uid == userId && canCreateProfessional());
       allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
       allow update: if isAdmin() ||
         (request.auth != null && request.auth.uid == userId && (validActivation(userId) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])));
       allow delete: if false;
+    }
+
+
+    match /convitesProfissionais/{hash} {
+      allow get: if isAdmin() || (request.auth != null && resource.data.email == request.auth.token.email);
+      allow list: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        request.auth != null && currentInvite(hash)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','usedBy','usedAt'])
+        && request.resource.data.status == 'utilizado'
+        && request.resource.data.usedBy == request.auth.uid
+        && request.resource.data.usedAt == request.time
+        && getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.inviteHash == hash
+      );
+    }
+    match /acessosProfissionais/{professionalId} {
+      allow get: if isAdmin() || (
+        request.auth != null && resource.data.email == request.auth.token.email
+      );
+      allow list: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        request.auth != null && currentInvite(resource.data.inviteHash)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && claimedInvite(resource.data.inviteHash)
+        && getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.professionalId == professionalId
+        && getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.inviteHash == resource.data.inviteHash
+      );
     }
 
     match /ativacoesProfissionais/{userId} {

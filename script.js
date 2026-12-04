@@ -1111,6 +1111,7 @@ document.querySelectorAll('.password-toggle').forEach(button=>{
   button.title=reveal?'Ocultar senha':'Mostrar senha';
  });
 });
+let registrationInProgress=false;
 let firestoreConnected=false;
 let therapistsConnected=false;
 let usersConnected=false;
@@ -1203,9 +1204,9 @@ async function revealApp(user){
 function showLogin(){loginScreen.classList.remove('hidden');setConnection(false,'Aguardando acesso');setTimeout(()=>loginForm.elements.username.focus(),50)}
 
 codeInputs.forEach((input,index)=>{
- input.addEventListener('input',()=>{input.value=input.value.replace(/[^a-z]/gi,'').toUpperCase();if(input.value&&codeInputs[index+1])codeInputs[index+1].focus()});
+ input.addEventListener('input',()=>{input.value=input.value.replace(/[^a-z0-9]/gi,'').toUpperCase();if(input.value&&codeInputs[index+1])codeInputs[index+1].focus()});
  input.addEventListener('keydown',event=>{if(event.key==='Backspace'&&!input.value&&codeInputs[index-1])codeInputs[index-1].focus()});
- input.addEventListener('paste',event=>{event.preventDefault();const pasted=event.clipboardData.getData('text').replace(/[^a-z]/gi,'').toUpperCase().slice(0,6);[...pasted].forEach((char,i)=>{if(codeInputs[i])codeInputs[i].value=char});codeInputs[Math.min(pasted.length,5)].focus()});
+ input.addEventListener('paste',event=>{event.preventDefault();const pasted=event.clipboardData.getData('text').replace(/[^a-z0-9]/gi,'').toUpperCase().slice(0,6);[...pasted].forEach((char,i)=>{if(codeInputs[i])codeInputs[i].value=char});codeInputs[Math.min(pasted.length,5)].focus()});
 });
 
 loginForm.addEventListener('submit',async event=>{
@@ -1218,21 +1219,58 @@ loginForm.addEventListener('submit',async event=>{
  finally{button.disabled=false;button.textContent='Entrar'}
 });
 
+async function redeemProfessionalInvite(user,code,name,username){
+ const inviteHash=await hashText(code);
+ return runTransaction(db,async tx=>{
+  const inviteRef=doc(db,'convitesProfissionais',inviteHash);
+  const userRef=doc(db,'usuarios',user.uid);
+  const [inviteSnapshot,userSnapshot]=await Promise.all([tx.get(inviteRef),tx.get(userRef)]);
+  const invite=inviteSnapshot.data();
+  if(userSnapshot.exists())throw new Error('profile-already-linked');
+  if(!invite||invite.status!=='pendente'||invite.expiresAt.toMillis()<=Date.now()||invite.email!==normalizeEmail(user.email))throw new Error('invalid-invite');
+  const accessRef=doc(db,'acessosProfissionais',invite.professionalId);
+  const accessSnapshot=await tx.get(accessRef);
+  const access=accessSnapshot.data();
+  if(!access||access.inviteHash!==inviteHash||access.uid)throw new Error('invalid-invite');
+  const profile={name,username:username.toLowerCase(),email:normalizeEmail(user.email),recoveryEmail:normalizeEmail(user.email),role:'profissional',activated:true,professionalId:invite.professionalId,professionalName:invite.professionalName,inviteHash,createdAt:serverTimestamp()};
+  tx.set(userRef,profile);
+  tx.update(inviteRef,{status:'utilizado',usedBy:user.uid,usedAt:serverTimestamp()});
+  tx.update(accessRef,{uid:user.uid});
+  return profile;
+ });
+}
 registerForm.addEventListener('submit',async event=>{
  event.preventDefault();const data=new FormData(registerForm);const button=registerForm.querySelector('button');const error=document.querySelector('#registerError');const code=codeInputs.map(input=>input.value).join('').toUpperCase();
- error.textContent='';button.disabled=true;button.textContent='Criando conta...';
+ error.textContent='';button.disabled=true;button.textContent='Vinculando conta...';registrationInProgress=true;
+ let completed=false;
  try{
-   if(await hashText(code)!==accessCodeHash)throw new Error('invalid-code');
+   const individual=code.length===5;
+   if(!individual&&await hashText(code)!==accessCodeHash)throw new Error('invalid-code');
    const username=data.get('username').trim();if(internalEmail(username)==='@apflow.local')throw new Error('invalid-username');
-   const recoveryEmail=normalizeEmail(data.get('email'));if(!recoveryEmail||!recoveryEmail.includes('@'))throw new Error('invalid-recovery-email');
-   const credential=await createUserWithEmailAndPassword(auth,recoveryEmail,`AP:${String(data.get('password'))}`);
-   await updateProfile(credential.user,{displayName:data.get('fullName').trim()});
-   const role=username.toLowerCase()==='admin'?'admin':'equipe';
-   await setDoc(doc(db,'usuarios',credential.user.uid),{name:data.get('fullName').trim(),username:username.toLowerCase(),email:recoveryEmail,recoveryEmail,role,createdAt:serverTimestamp()});
-   document.querySelector('.user-area strong').textContent=data.get('fullName').trim();
-   registerForm.reset();showToast('Conta criada com sucesso.');
- }catch(reason){console.error('Falha ao criar conta:',reason);error.textContent=reason.message==='invalid-code'?'Código de cadastro incorreto.':reason.message==='invalid-username'?'Digite um usuário válido.':reason.message==='invalid-recovery-email'?'Digite um e-mail válido para recuperação.':firebaseMessage(reason);codeInputs.forEach(input=>input.value='');codeInputs[0].focus()}
- finally{button.disabled=false;button.textContent='Criar conta'}
+   const recoveryEmail=normalizeEmail(data.get('email'));if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recoveryEmail))throw new Error('invalid-recovery-email');
+   let credential;
+   try{credential=await createUserWithEmailAndPassword(auth,recoveryEmail,`AP:${String(data.get('password'))}`);}
+   catch(reason){
+    if(!individual||reason.code!=='auth/email-already-in-use')throw reason;
+    credential=await signInCompatible(recoveryEmail,data.get('password'));
+   }
+   if(individual){
+    await redeemProfessionalInvite(credential.user,code,data.get('fullName').trim(),username);
+   }else{
+    const role=username.toLowerCase()==='admin'?'admin':'equipe';
+    await setDoc(doc(db,'usuarios',credential.user.uid),{name:data.get('fullName').trim(),username:username.toLowerCase(),email:recoveryEmail,recoveryEmail,role,createdAt:serverTimestamp()});
+   }
+   await updateProfile(credential.user,{displayName:data.get('fullName').trim()}).catch(()=>{});
+   registerForm.reset();completed=true;showToast(individual?'E-mail vinculado à ficha. Acesso individual ativado.':'Conta criada com sucesso.');
+ }catch(reason){
+   console.error('Falha ao vincular conta:',reason);
+   const messages={'invalid-code':'Código de cadastro incorreto.','invalid-invite':'Código inválido, expirado, já utilizado ou destinado a outro e-mail.','profile-already-linked':'Este e-mail já possui um perfil. Entre normalmente ou procure a Administração.','invalid-username':'Digite um usuário válido.','invalid-recovery-email':'Digite um e-mail válido.'};
+   error.textContent=messages[reason.message]||(reason.code==='permission-denied'?'Vínculo não autorizado. Confira o código, o e-mail e a publicação das regras do Firebase.':firebaseMessage(reason));
+   if(auth.currentUser)await signOut(auth).catch(()=>{});
+ }finally{
+   registrationInProgress=false;button.disabled=false;button.textContent='Criar conta';
+   if(completed&&auth.currentUser)await routeAuthenticatedUser(auth.currentUser);
+ }
 });
 
 switchAuth.addEventListener('click',()=>{const registering=registerForm.classList.toggle('hidden')===false;loginForm.classList.toggle('hidden',registering);document.querySelector('#loginTitle').textContent=registering?'Criar nova conta':'Acesso ao sistema';switchAuth.textContent=registering?'Voltar para o login':'Criar uma nova conta';document.querySelector('#forgotPassword').hidden=registering;document.querySelector('#loginError').textContent='';document.querySelector('#registerError').textContent='';setTimeout(()=>registering?registerForm.elements.fullName.focus():loginForm.elements.username.focus(),50)});
@@ -1316,7 +1354,7 @@ async function routeAuthenticatedUser(user){
  }catch(error){showLogin();showToast('Não foi possível validar a conta.');}
 }
 
-onAuthStateChanged(auth,user=>{if(user)void routeAuthenticatedUser(user);else showLogin()});
+onAuthStateChanged(auth,user=>{if(registrationInProgress)return;if(user)void routeAuthenticatedUser(user);else showLogin()});
 
 function connectProcedures(){
  onSnapshot(query(collection(db,'procedimentos'),orderBy('name')),snapshot=>{
@@ -1537,29 +1575,39 @@ if(professionalProfileDialog){
   const target=profileId;
   const person=therapists.find(item=>item.id===target);
   if(!person||person.active===false){showToast('Selecione um profissional ativo.');return;}
-  const uid=prompt('Cole o UID da conta individual já vinculada a esta ficha:')?.trim();
-  if(!uid)return;
-  if(!/^[a-zA-Z0-9_-]{1,128}$/.test(uid)){showToast('UID inválido.');return;}
-  if(!confirm('Gerar um novo código para '+person.name+'? O código anterior deixará de funcionar.'))return;
+  let privateEmail='';
+  try{privateEmail=(await getDoc(doc(db,'fichasProfissionais',target))).data()?.email1||'';}catch(error){showToast('Não foi possível consultar o e-mail da ficha.');return;}
+  const emailInput=prompt('E-mail do profissional que receberá acesso a esta ficha:',privateEmail);
+  if(emailInput===null)return;
+  const email=normalizeEmail(emailInput);
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){showToast('Informe um e-mail válido.');return;}
+  if(!confirm('Gerar código para '+person.name+' ('+email+')? O código anterior deixará de funcionar.'))return;
   clearInvite();inviteButton.disabled=true;
   try{
    const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
    const bytes=crypto.getRandomValues(new Uint8Array(5));
    const code=Array.from(bytes,n=>alphabet[n&31]).join('');
+   const inviteHash=await hashText(code);
    await runTransaction(db,async tx=>{
-    const snapshot=await tx.get(doc(db,'usuarios',uid));
-    const linked=snapshot.data();
-    if(linked?.role!=='profissional'||linked.activated!==false||linked.professionalName!==person.name)throw new Error('A conta precisa estar vinculada a esta ficha e aguardando ativação.');
-    await tx.set(doc(db,'ativacoesProfissionais',uid),{code,expiresAt:new Date(Date.now()+12*60*60*1000)});
+    const accessRef=doc(db,'acessosProfissionais',target);
+    const inviteRef=doc(db,'convitesProfissionais',inviteHash);
+    const professionalRef=doc(db,'profissionais',target);
+    const [accessSnapshot,inviteSnapshot,professionalSnapshot]=await Promise.all([tx.get(accessRef),tx.get(inviteRef),tx.get(professionalRef)]);
+    if(professionalSnapshot.data()?.active===false)throw new Error('Reative o profissional antes de gerar o código.');
+    if(accessSnapshot.data()?.uid)throw new Error('Esta ficha já possui uma conta vinculada. Altere o acesso em Usuários e cargos.');
+    if(inviteSnapshot.exists())throw new Error('Gere novamente para obter outro código.');
+    if(!professionalSnapshot.exists())tx.set(professionalRef,{name:person.name,profession:person.profession||procedureName(person),scheduleGroup:procedureName(person),agendaColumns:agendaColumnCount(person),active:true});
+    tx.set(inviteRef,{professionalId:target,professionalName:person.name,email,status:'pendente',expiresAt:new Date(Date.now()+12*60*60*1000),createdAt:serverTimestamp()});
+    tx.set(accessRef,{inviteHash,email});
    });
    if(!professionalProfileDialog.open||profileId!==target)return;
    const loginUrl=new URL(location.pathname,location.origin).href;
-   const message=`USE O SEU CÓDIGO: ${code}\nACESSE O APFLOW EM:\n${loginUrl}\n\nCódigo válido por 12 horas. Use a conta vinculada pelo administrador.`;
+   const message=`USE O SEU CÓDIGO: ${code}\nE CRIE SUA CONTA EM:\n${loginUrl}\n\nCódigo válido por 12 horas. Cadastre-se com o e-mail: ${email}.`;
    inviteResult.querySelector('#professionalInviteLink').value=loginUrl;
    inviteResult.querySelector('#professionalInviteMessage').value=message;
    inviteResult.querySelector('#shareProfessionalInvite').href='https://wa.me/?text='+encodeURIComponent(message);
    inviteResult.querySelector('#professionalInviteCode').value=code;
-   inviteResult.querySelector('#professionalInviteStatus').textContent='Código de primeiro acesso: válido por 12 horas, somente para a conta vinculada.';
+   inviteResult.querySelector('#professionalInviteStatus').textContent=`Código válido por 12 horas, de uso único e exclusivo para ${email}.`;
    inviteResult.hidden=false;
   }catch(error){showToast(error.code==='permission-denied'?'Confira se as regras de acesso individual foram publicadas e se a conta é administradora.':error.message||'Não foi possível gerar o código.');}
   finally{inviteButton.disabled=false;}
