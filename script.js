@@ -313,7 +313,7 @@ function showClinicalEditor(report){
  form.elements.sessionStart.value=report.sessionStart||'';form.elements.sessionEnd.value=report.sessionEnd||'';
  form.elements.evolution.value=report.evolution||'';form.elements.reportDate.value=report.reportDate||localDateValue();
  document.querySelector('#clinicalEditorPatientMeta').textContent=`Código: ${report.code||'—'} • ${report.agreement||'Convênio não informado'} • Responsável: ${report.therapist||'—'}`;updateClinicalFinalizeState();
- document.querySelector('#clinicalReportDialog').showModal();setTimeout(()=>form.elements.hd.focus(),50)
+ document.querySelector('#clinicalReportDialog').showModal();document.querySelector('#clinicalEditorHeading')?.focus()
 }
 function openClinicalEditor(report){
  if(!canEditClinicalReport()&&!(report.status==='aguardando'&&canCreateReportRequest())){showToast('Somente Admin, fisioterapeuta ou médico pode editar este relatório.');return}
