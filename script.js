@@ -32,7 +32,7 @@ let therapists=[];
 let appointments=[];let stopAppointments=null;
 let agendaMode=null;let moveSource=null;let selectedAgendaAppointment=null;let pendingScheduleAction=null;let pendingChargeAppointment=null;let appointmentContext='agendar';
 const defaultAuthorizationPortals=[{id:'orizon-brasil',name:'Orizon Brasil',url:'https://www.orizonbrasil.com.br/acesso-restrito.html',iconUrl:'',openMode:'internal',active:true,order:1,isDefault:true}];
-let portals=[...defaultAuthorizationPortals];let portalsConnected=false;let currentUserIsAdmin=false;let currentUserRole='equipe';let adminFunctionsEnabled=true;let currentPortalUrl='';let activeClinicalReport=null;let pendingClinicalStart=null;
+let portals=[...defaultAuthorizationPortals];let portalsConnected=false;let currentUserIsAdmin=false;let currentUserRole='equipe';let adminFunctionsEnabled=true;let currentPortalUrl='';let activeClinicalReport=null;let pendingClinicalStart=null;let currentIndividualProfile=null;
 const defaultProcedures=['Médico','Cinesio Manhã','Eletro Manhã','Cinesio Tarde','Eletro Tarde','Acupuntura','RPG','Hidroterapia','Pilates','Uro-Ginecológica','Cirurgia','Osteopatia','Programa Longevidade','Massagem','Terapia Ocupacional','Quiropraxia'];
 let procedures=[...defaultProcedures];
 const defaultProfessionals=[
@@ -268,7 +268,11 @@ function render(){
    const patientTitle=card.querySelector('h3');if(patientTitle)patientTitle.title=r.patient||'';
    card.tabIndex=0;card.setAttribute('role','button');
    const openReport=()=>{if(r.status==='pronto'||r.status==='entregue')openClinicalPreview(r);else if(canEditClinicalReport()||(r.status==='aguardando'&&canCreateReportRequest()))openClinicalEditor(r);else showToast('Somente Admin, fisioterapeuta ou médico pode editar este relatório.')};
-   card.addEventListener('click',openReport);card.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openReport()}});lists[r.status].append(card);
+   card.addEventListener('click',openReport);card.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openReport()}});if(r.status==='entregue'&&canEditClinicalReport(r)){
+    const edit=document.createElement('button');edit.type='button';edit.className='secondary';edit.textContent='Editar relatório';
+    edit.addEventListener('keydown',event=>event.stopPropagation());
+    edit.addEventListener('click',event=>{event.stopPropagation();showClinicalEditor(r)});card.append(edit);
+   }lists[r.status].append(card);
  });
  document.querySelectorAll('.lane').forEach(lane=>lane.querySelector('.lane-count').textContent=visible.filter(r=>r.status===lane.dataset.status).length);
  ['aguardando','confeccao','pronto','entregue'].forEach((s,i)=>document.querySelectorAll('.metric strong')[i].textContent=visible.filter(r=>r.status===s).length);
@@ -278,7 +282,7 @@ function render(){
  renderTherapistCounts();
 }
 function normalizedRole(){return String(currentUserRole||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()}
-function canEditClinicalReport(){const role=normalizedRole();return(currentUserIsAdmin&&adminFunctionsEnabled)||role==='fisioterapeuta'||role==='medico'}
+function canEditClinicalReport(report=activeClinicalReport||pendingClinicalStart){const role=normalizedRole();return(currentUserIsAdmin&&adminFunctionsEnabled)||role==='fisioterapeuta'||role==='medico'||(role==='profissional'&&currentIndividualProfile?.activated===true&&report?.therapist===currentIndividualProfile.professionalName)}
 function canCreateReportRequest(){return['admin','gerente','atendente'].includes(normalizedRole())}
 function applyReportRolePermissions(){
  const allowed=canCreateReportRequest();
@@ -306,9 +310,15 @@ function updateClinicalFinalizeState(){
  document.querySelector('#finalizeClinicalReport').disabled=!required.every(name=>String(form.elements[name]?.value||'').trim());
 }
 function showClinicalEditor(report){
+ if(!canEditClinicalReport(report)){showToast('Este relatório não está autorizado para edição.');return;}
  activeClinicalReport={...report};const form=document.querySelector('#clinicalReportForm');form.reset();
+ const correcting=report.status==='entregue';
+ document.querySelector('#clinicalEditorHeading').textContent=correcting?'Corrigir relatório entregue':'Editor clínico';
+ document.querySelector('#saveClinicalDraft').hidden=correcting;
+ document.querySelector('#finalizeClinicalReport').textContent=correcting?'Salvar correção':'Finalizar relatório';
+ document.querySelector('#openClinicalSuggestions').hidden=normalizedRole()==='profissional';
  form.elements.reportId.value=report.id;form.elements.patient.value=report.patient||'';form.elements.hd.value=report.hd||'';
- form.elements.clinicalItem.value=report.clinicalItem||report.clinicalText||'';form.elements.eva.value=report.eva||'';
+ form.elements.clinicalItem.value=report.clinicalItem||report.clinicalText||'';form.elements.eva.value=report.eva??'';
  form.elements.treatmentProtocol.value=report.treatmentProtocol||'';form.elements.sessionCount.value=report.sessionCount||'';
  form.elements.sessionStart.value=report.sessionStart||'';form.elements.sessionEnd.value=report.sessionEnd||'';
  form.elements.evolution.value=report.evolution||'';form.elements.reportDate.value=report.reportDate||localDateValue();
@@ -316,10 +326,11 @@ function showClinicalEditor(report){
  document.querySelector('#clinicalReportDialog').showModal();document.querySelector('#clinicalEditorHeading')?.focus()
 }
 function openClinicalEditor(report){
- if(!canEditClinicalReport()&&!(report.status==='aguardando'&&canCreateReportRequest())){showToast('Somente Admin, fisioterapeuta ou médico pode editar este relatório.');return}
+ if(!canEditClinicalReport(report)&&!(report.status==='aguardando'&&canCreateReportRequest())){showToast('Somente Admin, fisioterapeuta ou médico pode editar este relatório.');return}
  if(report.status==='aguardando'){
+  document.querySelector('#cancelRequest').hidden=normalizedRole()==='profissional';
   pendingClinicalStart={...report};
-  document.querySelector('#confirmClinicalStart').hidden=!canEditClinicalReport();
+  document.querySelector('#confirmClinicalStart').hidden=!canEditClinicalReport(report);
   document.querySelector('#clinicalStartSummary').innerHTML=`<strong>${report.patient||'Paciente'}</strong><span>${report.purpose||'Relatório clínico'} • Responsável: ${report.therapist||'—'}</span>`;
   document.querySelector('#clinicalStartDialog').showModal();
   return;
@@ -340,7 +351,7 @@ function fillClinicalPreview(report){
  document.querySelector('#clinicalDocumentDate').textContent=reportBrDate(report.reportDate)||report.finalizedDate||new Intl.DateTimeFormat('pt-BR').format(new Date());
 }
 function openClinicalPreview(report){
- activeClinicalReport={...report};fillClinicalPreview(report);const delivered=report.status==='entregue';document.querySelector('#markClinicalDelivered').hidden=report.status!=='pronto';document.querySelector('#archiveClinicalReport').hidden=!delivered;document.querySelector('#deleteClinicalReport').hidden=!delivered||!currentUserIsAdmin;document.querySelector('#clinicalPreviewDialog').showModal()
+ activeClinicalReport={...report};fillClinicalPreview(report);const delivered=report.status==='entregue';document.querySelector('#markClinicalDelivered').hidden=report.status!=='pronto'||normalizedRole()==='profissional';document.querySelector('#editDeliveredClinicalReport').hidden=!delivered||!canEditClinicalReport(report);document.querySelector('#archiveClinicalReport').hidden=!delivered||normalizedRole()==='profissional';document.querySelector('#deleteClinicalReport').hidden=!delivered||!currentUserIsAdmin;document.querySelector('#clinicalPreviewDialog').showModal()
 }
 async function updateReportDelivery(action){
  if(!activeClinicalReport?.id)return;const id=activeClinicalReport.id;
@@ -361,17 +372,33 @@ async function updateReportDelivery(action){
  }catch(error){console.error(error);showToast('Não foi possível concluir a ação.')}finally{button.disabled=false}
 }
 async function saveClinicalReport(finalize){
- const form=document.querySelector('#clinicalReportForm');const id=form.elements.reportId.value;if(!id)return;
+ const form=document.querySelector('#clinicalReportForm');const id=form.elements.reportId.value;if(!id||activeClinicalReport?.id!==id||!canEditClinicalReport(activeClinicalReport))return;
+ const correcting=activeClinicalReport.status==='entregue';
+ if(correcting&&!finalize)return;
  const payload={
   hd:form.elements.hd.value.trim(),clinicalItem:form.elements.clinicalItem.value.trim(),clinicalText:form.elements.clinicalItem.value.trim(),
   eva:form.elements.eva.value,treatmentProtocol:form.elements.treatmentProtocol.value,sessionCount:Number(form.elements.sessionCount.value),
   sessionStart:form.elements.sessionStart.value,sessionEnd:form.elements.sessionEnd.value,evolution:form.elements.evolution.value.trim(),reportDate:form.elements.reportDate.value,
-  status:finalize?'pronto':'confeccao',updatedAt:serverTimestamp(),editedBy:auth.currentUser?.uid||''
+  status:correcting?'entregue':finalize?'pronto':'confeccao',updatedAt:serverTimestamp(),editedBy:auth.currentUser?.uid||''
  };
  if(finalize&&document.querySelector('#finalizeClinicalReport').disabled){showToast('Preencha todos os campos do relatório para finalizar.');return}
  if(payload.sessionStart&&payload.sessionEnd&&payload.sessionEnd<payload.sessionStart){showToast('A data final das sessões não pode ser anterior à data inicial.');return}
  const button=finalize?document.querySelector('#finalizeClinicalReport'):document.querySelector('#saveClinicalDraft');button.disabled=true;const original=button.textContent;button.textContent=finalize?'Finalizando...':'Salvando...';
- try{if(finalize){payload.finalizedAt=serverTimestamp();payload.finalizedDate=new Intl.DateTimeFormat('pt-BR').format(new Date());payload.finalizedByName=auth.currentUser?.displayName||activeClinicalReport?.therapist||'Profissional responsável'}await updateDoc(doc(db,'relatorios',id),payload);document.querySelector('#clinicalReportDialog').close();showToast(finalize?'Relatório finalizado e pronto para entrega.':'Rascunho salvo.');if(finalize)openClinicalPreview({...activeClinicalReport,...payload})}catch(error){console.error(error);showToast('Não foi possível salvar o relatório.')}finally{button.disabled=false;button.textContent=original;updateClinicalFinalizeState()}
+ try{
+  if(finalize&&!correcting){payload.finalizedAt=serverTimestamp();payload.finalizedDate=new Intl.DateTimeFormat('pt-BR').format(new Date());payload.finalizedByName=auth.currentUser?.displayName||activeClinicalReport?.therapist||'Profissional responsável'}
+  await runTransaction(db,async transaction=>{
+   const reference=doc(db,'relatorios',id),snapshot=await transaction.get(reference),latest=snapshot.data();
+   if(!latest||latest.status!==activeClinicalReport.status||latest.therapist!==activeClinicalReport.therapist||(latest.updatedAt?.toMillis&&activeClinicalReport.updatedAt?.toMillis&&latest.updatedAt.toMillis()!==activeClinicalReport.updatedAt.toMillis()))throw new Error('O relatório foi alterado. Atualize a lista antes de salvar.');
+   if(correcting){payload.correctedAt=serverTimestamp();payload.correctedBy=auth.currentUser.uid;payload.correctionCount=Number(latest.correctionCount||0)+1}
+   transaction.update(reference,payload);
+  });
+  const updated={...activeClinicalReport,...payload};activeClinicalReport=updated;
+  document.querySelector('#clinicalReportDialog').close();
+  showToast(correcting?'Correção salva. A entrega original foi preservada.':finalize?'Relatório finalizado e pronto para entrega.':'Rascunho salvo.');
+  if(finalize)openClinicalPreview(updated);
+ }catch(error){console.error(error);showToast(error.message?.startsWith('O relatório foi alterado')?error.message:'Não foi possível salvar o relatório. Confira sua permissão e tente novamente.')}
+ finally{button.disabled=false;button.textContent=original;updateClinicalFinalizeState()}
+
 }
 
 let clinicalSuggestions=[];
@@ -1363,35 +1390,74 @@ async function openIndividualAccess(user,profile){
   };
   return;
  }
+ currentIndividualProfile={...profile};
  if(!profile.professionalName){out.textContent='Conta sem vínculo. Procure a Administração.';return;}
- const date=document.createElement('input');date.type='date';date.setAttribute('aria-label','Dia da agenda');date.value=dateKey(new Date());panel.insertBefore(date,out);
- let refresh=0;
- async function loadDay(){
-  const run=++refresh;out.textContent='Carregando…';
-  try{
-   const [appointments,reports]=await Promise.all([
-    getDocs(query(collection(db,'agendamentos'),where('professional','==',profile.professionalName),where('date','==',date.value))),
-    getDocs(query(collection(db,'relatorios'),where('therapist','==',profile.professionalName)))
-   ]);
-   if(run!==refresh||auth.currentUser?.uid!==user.uid)return;
-   const day=appointments.docs.map(item=>item.data()).filter(a=>a.patient&&!a.cancelled&&!a.locked).sort((a,b)=>String(a.time).localeCompare(String(b.time)));
-   const pending=reports.docs.map(item=>item.data()).filter(a=>['aguardando','confeccao'].includes(a.status));
-   const headline=document.createElement('p');
-   headline.textContent=`Olá, ${profile.name||profile.professionalName}. ${new Set(day.map(a=>a.patientId||a.code||a.patient)).size} paciente(s) na data selecionada e ${pending.length} relatório(s) pendente(s).`;
-   out.replaceChildren(headline);
-   for(const [heading,items,format] of [
-    ['Agendamentos',day,a=>[a.time,a.patient].filter(Boolean).join(' — ')],
-    ['Relatórios pendentes',pending,a=>[a.patient,a.status].filter(Boolean).join(' — ')]
-   ]){
-    const section=document.createElement('h3'),list=document.createElement('ul');section.textContent=heading;
-    for(const item of items){const line=document.createElement('li');line.textContent=format(item);list.append(line);}
-    if(!items.length){const line=document.createElement('li');line.textContent='Nenhum registro.';list.append(line);}
-    out.append(section,list);
-   }
-  }catch(error){if(run===refresh)out.textContent='Não foi possível carregar os dados. Confira o vínculo e as regras publicadas.';}
+ panel.className='individual-workspace';
+ const greeting=document.createElement('p');greeting.textContent='Olá, '+(profile.name||profile.professionalName)+'.';
+ panel.insertBefore(greeting,out);
+ const dateLabel=document.createElement('label');dateLabel.textContent='Dia da agenda';
+ const date=document.createElement('input');date.type='date';date.value=dateKey(new Date());dateLabel.append(date);
+ const controls=document.createElement('div');controls.className='individual-day-controls';controls.append(dateLabel);
+ const agendaOut=document.createElement('section');agendaOut.setAttribute('aria-live','polite');
+ const reportOut=document.createElement('section');reportOut.setAttribute('aria-live','polite');
+ out.replaceChildren(controls,agendaOut,reportOut);
+ let ownAppointments=[],ownReports=[],appointmentError='',reportError='',stops=[];
+ function renderDay(){
+  const heading=document.createElement('h3');heading.textContent='Agenda de '+(date.value?reportBrDate(date.value):'—');
+  agendaOut.replaceChildren(heading);
+  if(!date.value){const message=document.createElement('p');message.textContent='Escolha uma data e toque em Ver agenda.';agendaOut.append(message);return}
+  if(appointmentError){const error=document.createElement('p');error.textContent=appointmentError;agendaOut.append(error);return}
+  const day=ownAppointments.filter(item=>item.date===date.value&&item.patient&&!item.cancelled&&!item.locked).sort((a,b)=>String(a.time).localeCompare(String(b.time))||Number(a.column)-Number(b.column));
+  const summary=document.createElement('p');summary.textContent=day.length+' atendimento(s) nesta data.';agendaOut.append(summary);
+  if(!day.length){const empty=document.createElement('p');empty.textContent='Nenhum atendimento agendado para este dia.';agendaOut.append(empty)}
+  for(const item of day){
+   const card=document.createElement('article');card.className='individual-agenda-card';
+   const name=document.createElement('strong');name.textContent=[item.time,item.patient].filter(Boolean).join(' — ');
+   const details=document.createElement('p');details.textContent='Código: '+(item.code||'—')+' • '+(item.agreement||'Convênio não informado')+(item.present?' • Confirmado':'');
+   card.append(name,details);agendaOut.append(card);
+  }
  }
- date.addEventListener('change',()=>void loadDay());
- await loadDay();
+ function renderOwnReports(){
+  const heading=document.createElement('h3');heading.textContent='Meus relatórios';reportOut.replaceChildren(heading);
+  if(reportError){const error=document.createElement('p');error.textContent=reportError;reportOut.append(error);return}
+  const visible=ownReports.filter(report=>['aguardando','confeccao','pronto','entregue'].includes(report.status));
+  if(!visible.length){const empty=document.createElement('p');empty.textContent='Nenhum relatório disponível.';reportOut.append(empty)}
+  for(const report of visible){
+   const card=document.createElement('article');card.className='individual-agenda-card';
+   const name=document.createElement('strong');name.textContent=report.patient||'Paciente';
+   const status=document.createElement('p');status.textContent=(labels[report.status]||report.status)+' • Código: '+(report.code||'—');
+   const view=document.createElement('button');view.type='button';view.className='secondary';view.textContent=['pronto','entregue'].includes(report.status)?'Ver relatório':'Confeccionar relatório';
+   view.onclick=()=>{if(['pronto','entregue'].includes(report.status))openClinicalPreview(report);else openClinicalEditor(report)};
+   card.append(name,status,view);
+   if(report.status==='entregue'){
+    const edit=document.createElement('button');edit.type='button';edit.className='secondary';edit.textContent='Editar relatório';
+    edit.onclick=()=>showClinicalEditor(report);card.append(edit);
+   }
+   reportOut.append(card);
+  }
+ }
+ function button(text,action){const control=document.createElement('button');control.type='button';control.className='secondary';control.textContent=text;control.onclick=action;controls.append(control);return control}
+ function changeDay(delta){const selected=date.value?new Date(date.value+'T12:00:00'):new Date();selected.setDate(selected.getDate()+delta);date.value=dateKey(selected);renderDay()}
+ button('Anterior',()=>changeDay(-1));button('Hoje',()=>{date.value=dateKey(new Date());renderDay()});button('Próximo',()=>changeDay(1));
+ button('Ver agenda',()=>{renderDay();agendaOut.scrollIntoView?.({block:'nearest',behavior:'smooth'})});
+ function connect(){
+  stops.forEach(stop=>stop());stops=[];
+  appointmentError='Carregando agenda…';reportError='Carregando relatórios…';renderDay();renderOwnReports();
+  // A consulta usa apenas o profissional; a data é filtrada localmente, sem índice composto.
+  stops.push(onSnapshot(query(collection(db,'agendamentos'),where('professional','==',profile.professionalName)),snapshot=>{
+   if(auth.currentUser?.uid!==user.uid||!panel.open)return;
+   ownAppointments=snapshot.docs.map(item=>({id:item.id,...item.data()}));appointmentError='';renderDay();
+  },error=>{console.error(error);appointmentError='Não foi possível carregar sua agenda. Toque em Atualizar para tentar novamente.';renderDay()}));
+  stops.push(onSnapshot(query(collection(db,'relatorios'),where('therapist','==',profile.professionalName)),snapshot=>{
+   if(auth.currentUser?.uid!==user.uid||!panel.open)return;
+   ownReports=snapshot.docs.map(item=>({id:item.id,...item.data()}));reportError='';renderOwnReports();
+  },error=>{console.error(error);reportError='Não foi possível carregar seus relatórios. Sua agenda continua disponível.';renderOwnReports()}));
+ }
+ button('Atualizar',connect);
+ date.addEventListener('change',renderDay);date.addEventListener('input',renderDay);
+ panel.addEventListener('close',()=>{stops.forEach(stop=>stop());panel.remove()},{once:true});
+ connect();
+
 }
 async function routeAuthenticatedUser(user){
  try{
@@ -1400,6 +1466,7 @@ async function routeAuthenticatedUser(user){
   if(!snapshot.exists()){showLogin();showToast('Conta sem perfil autorizado. Procure a Administração.');return;}
   const profile=snapshot.data();
   if(profile.role==='profissional'){
+   currentIndividualProfile=profile;currentUserRole='profissional';currentUserIsAdmin=false;
    loginScreen.classList.add('hidden');
    await openIndividualAccess(user,profile);
    return;
@@ -1523,7 +1590,7 @@ document.querySelector('#cancelRequest').addEventListener('click',async event=>{
  finally{button.disabled=false;}
 });
 document.querySelector('#confirmClinicalStart').addEventListener('click',async event=>{
- if(!pendingClinicalStart||!canEditClinicalReport())return;
+ if(!pendingClinicalStart||!canEditClinicalReport(pendingClinicalStart))return;
  const button=event.currentTarget;button.disabled=true;const original=button.textContent;button.textContent='Iniciando...';
  try{
   const report={...pendingClinicalStart};
@@ -1548,6 +1615,10 @@ document.querySelector('#deleteClinicalSuggestion').addEventListener('click',del
 document.querySelectorAll('#cancelClinicalSuggestionForm,#cancelClinicalSuggestionEdit').forEach(button=>button.addEventListener('click',()=>toggleClinicalSuggestionForm(false)));
 document.querySelector('#clinicalSuggestionForm').addEventListener('submit',saveClinicalSuggestion);
 document.querySelector('#applyClinicalSuggestion').addEventListener('click',applySelectedClinicalSuggestion);
+document.querySelector('#editDeliveredClinicalReport').addEventListener('click',()=>{
+ const report=activeClinicalReport;if(!report||report.status!=='entregue'||!canEditClinicalReport(report))return;
+ document.querySelector('#clinicalPreviewDialog').close();showClinicalEditor(report);
+});
 document.querySelector('#closeClinicalPreview').addEventListener('click',()=>document.querySelector('#clinicalPreviewDialog').close());
 document.querySelector('#printClinicalReport').addEventListener('click',()=>{
  const dialog=document.querySelector('#clinicalPreviewDialog');const page=dialog.querySelector('.clinical-document');

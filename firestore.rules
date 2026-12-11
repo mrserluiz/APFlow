@@ -19,6 +19,23 @@ service cloud.firestore {
           || (get(/databases/$(database)/documents/profissionais/$(get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.professionalId)).data.get('active', true) == true
             && get(/databases/$(database)/documents/acessosProfissionais/$(get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.professionalId)).data.uid == request.auth.uid));
     }
+    function canEditOwnReport() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return professionalOwns(resource.data.therapist)
+        && changed.hasOnly(['hd','clinicalItem','clinicalText','eva','treatmentProtocol','sessionCount','sessionStart','sessionEnd','evolution','reportDate','status','updatedAt','editedBy','finalizedAt','finalizedDate','finalizedByName','startedAt','startedBy','correctedAt','correctedBy','correctionCount'])
+        && request.resource.data.updatedAt == request.time
+        && (!changed.hasAny(['editedBy']) || request.resource.data.editedBy == request.auth.uid)
+        && (!changed.hasAny(['startedBy']) || request.resource.data.startedBy == request.auth.uid)
+        && (
+          (resource.data.status == 'aguardando' && request.resource.data.status == 'confeccao')
+          || (resource.data.status in ['confeccao','pronto'] && request.resource.data.status in ['confeccao','pronto'])
+          || (resource.data.status == 'entregue' && request.resource.data.status == 'entregue'
+            && !changed.hasAny(['finalizedAt','finalizedDate','finalizedByName','startedAt','startedBy'])
+            && request.resource.data.correctedAt == request.time
+            && request.resource.data.correctedBy == request.auth.uid
+            && request.resource.data.correctionCount == resource.data.get('correctionCount', 0) + 1)
+        );
+    }
     function currentInvite(hash) {
       let invite = get(/databases/$(database)/documents/convitesProfissionais/$(hash)).data;
       let access = get(/databases/$(database)/documents/acessosProfissionais/$(invite.professionalId)).data;
@@ -68,7 +85,7 @@ service cloud.firestore {
     match /relatorios/{relatorioId} {
       allow read: if staff() || professionalOwns(resource.data.therapist);
       allow create: if canCreateReportRequest();
-      allow update: if staff();
+      allow update: if staff() || canEditOwnReport();
       allow delete: if isAdmin();
     }
 

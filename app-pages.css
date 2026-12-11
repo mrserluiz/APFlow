@@ -857,3 +857,12 @@ body.clinical-printing #clinicalPreviewDialog .clinical-document {
 .appointment-patient-result{display:grid;gap:4px;width:100%;padding:10px 12px;text-align:left;border:1px solid #bed0dc;border-radius:8px;background:#f5f9fb;color:#18384a;white-space:normal;overflow-wrap:anywhere}
 .appointment-patient-result span{font-size:12px;font-weight:normal}
 .appointment-patient-result:hover,.appointment-patient-result:focus-visible{background:#e1eff6;outline:2px solid #377ea7;outline-offset:-2px}
+
+.individual-workspace{box-sizing:border-box;max-width:calc(100vw - 16px);margin:auto}
+.individual-workspace section{margin-block:18px}
+.individual-day-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.individual-day-controls label{display:grid;gap:4px;flex:1 1 100%;min-width:0}
+.individual-day-controls input{width:100%;box-sizing:border-box;min-height:44px;font-size:16px}
+.individual-workspace button{min-height:44px;margin:4px 4px 4px 0}
+.individual-agenda-card{padding:12px;margin-block:8px;background:#f4f8fb;border:1px solid #bed0dc;border-radius:8px;overflow-wrap:anywhere}
+.individual-agenda-card p{margin:6px 0}
