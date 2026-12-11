@@ -850,3 +850,10 @@ body.clinical-printing #clinicalPreviewDialog .clinical-document {
  dialog .form-grid {grid-template-columns:minmax(0,1fr)}
  .clinical-preview-dialog {max-width:calc(100vw - 12px);max-height:calc(100dvh - 12px);overflow:auto}
 }
+
+/* Seleção de paciente na janela de agendamento */
+.appointment-patient-results{display:grid;gap:6px;max-height:230px;overflow:auto}
+.appointment-patient-results[hidden]{display:none}
+.appointment-patient-result{display:grid;gap:4px;width:100%;padding:10px 12px;text-align:left;border:1px solid #bed0dc;border-radius:8px;background:#f5f9fb;color:#18384a;white-space:normal;overflow-wrap:anywhere}
+.appointment-patient-result span{font-size:12px;font-weight:normal}
+.appointment-patient-result:hover,.appointment-patient-result:focus-visible{background:#e1eff6;outline:2px solid #377ea7;outline-offset:-2px}
