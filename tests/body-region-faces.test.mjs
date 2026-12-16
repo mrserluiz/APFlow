@@ -1,0 +1,12 @@
+import {JSDOM} from 'jsdom';import assert from 'node:assert/strict';
+const dom=new JSDOM('<main></main>');globalThis.document=dom.window.document;
+const {createPainMap,normalizedPainRegions,painDetailsOf}=await import('../patient-evolution.js');
+const root=document.querySelector('main'),selected=new Set(['front-perna-e']);const touched=[];const map=createPainMap(root,selected,true,id=>touched.push(id));
+assert.equal(root.querySelector('.body-model-stage').dataset.face,'front');assert.ok(root.querySelector('.body-turn-arrow'));assert.equal(root.querySelector('input[type=range]'),null);
+const shin=root.querySelector('[data-region=front-perna-e]');assert.equal(shin.style.fill,'transparent');assert.equal(shin.style.stroke,'none');assert.equal(shin.getAttribute('aria-pressed'),'true');assert.ok(root.querySelector('.body-pain-overlay[mask]'));
+const faceKnee=root.querySelector('[data-region=front-joelho-e]');faceKnee.dispatchEvent(new dom.window.MouseEvent('click',{bubbles:true}));
+root.querySelector('.body-turn-right').click();assert.equal(root.querySelector('.body-model-stage').dataset.face,'back');assert.equal(root.querySelector('[data-region=back-joelho-e]').getAttribute('aria-pressed'),'false','Front marking must not leak onto the back');
+root.querySelector('[data-region=back-joelho-e]').dispatchEvent(new dom.window.MouseEvent('click',{bubbles:true}));assert.ok(selected.has('front-joelho-e')&&selected.has('back-joelho-e'));
+root.querySelector('.body-rotate-button').click();assert.equal(root.querySelector('.body-model-stage').dataset.face,'front');root.querySelector('.body-turn-left').click();assert.equal(root.querySelector('.body-model-stage').dataset.face,'back');
+assert.deepEqual(normalizedPainRegions(['joelho-e','lombar']),['front-joelho-e','back-lombar']);assert.deepEqual(painDetailsOf({painDetails:JSON.stringify({'front-joelho-e':'Anterior','back-joelho-e':'Posterior'})}),{'front-joelho-e':'Anterior','back-joelho-e':'Posterior'});
+assert.deepEqual(touched,['front-joelho-e','back-joelho-e']);console.log('Body map passed: silhouette mask, transparent hit areas, rotation arrow and both edges, separate front/back markings and descriptions, legacy preservation.');

@@ -1,3 +1,4 @@
+import {painRegions} from '../patient-evolution.js';
 import fs from 'node:fs';
 import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
 import {doc,setDoc,getDoc,getDocs,collection,query,where,updateDoc,deleteDoc,serverTimestamp} from 'firebase/firestore';
@@ -35,7 +36,11 @@ try{
  const ids=['cabeca','pescoco','ombro-d','ombro-e','braco-d','braco-e','antebraco-d','antebraco-e','mao-d','mao-e','torax-d','torax-e','abdome','pelve','dorsal-d','dorsal-e','lombar','gluteo-d','gluteo-e','coxa-d','coxa-e','joelho-d','joelho-e','perna-d','perna-e','panturrilha-d','panturrilha-e','pe-d','pe-e'];
  await assertSucceeds(setDoc(doc(db,'evolucoesPacientes/id:p1/registros/map'),{...row,kind:'body-map',text:'',eva:null,painRegions:ids,painDetails:JSON.stringify(Object.fromEntries(ids.map(id=>[id,'Dor localizada de demonstração.'])))}));
  await assertSucceeds(setDoc(doc(db,'evolucoesPacientes/id:p1/registros/editedMap'),{...row,kind:'body-map',text:'',eva:null,painDetails:JSON.stringify({'joelho-e':'Descrição editada'}),correctionOf:'map'}));
- for(const painDetails of [42,{},'a'.repeat(60001)])await assertFails(write({kind:'body-map',text:'',eva:null,painDetails}));
+ for(const painDetails of [42,{},'a'.repeat(120001)])await assertFails(write({kind:'body-map',text:'',eva:null,painDetails}));
  await assertFails(write({kind:'evolution',text:'',eva:0}));await assertFails(write({kind:'unknown'}));
+ await assertSucceeds(setDoc(doc(db,'evolucoesPacientes/id:p1/registros/distinctSides'),{...row,kind:'body-map',text:'',eva:null,painRegions:['front-joelho-e','back-joelho-e'],painDetails:JSON.stringify({'front-joelho-e':'Dor anterior','back-joelho-e':'Dor posterior distinta'})}));
+ await assertFails(write({painRegions:['sideways-joelho-e']}));
+ await assertSucceeds(setDoc(doc(db,'evolucoesPacientes/id:p1/registros/allFaces'),{...row,kind:'body-map',text:'',eva:null,painRegions:painRegions.map(r=>r[0]),painDetails:JSON.stringify(Object.fromEntries(painRegions.map(r=>[r[0],'x'.repeat(2000)])))}));
  console.log('Evolution permission checks passed, including 29 region descriptions, map-only records, editable map revisions and invalid per-region data.');
 }finally{await env.cleanup()}
+

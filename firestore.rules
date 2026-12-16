@@ -181,7 +181,7 @@ service cloud.firestore {
     }
     function validPainDetails(data) {
       let details = data.get('painDetails', '{}');
-      return details is string && details.size() <= 60000;
+      return details is string && details.size() <= 120000;
     }
     function validEvolution(patientKey) {
       let data = request.resource.data;
@@ -206,8 +206,8 @@ service cloud.firestore {
           || (data.get('kind', 'evolution') == 'body-map' && data.eva == null))
         && validPainDetails(data)
         && data.painNotes is string && data.painNotes.size() <= 4000
-        && data.painRegions is list && data.painRegions.size() <= 29
-        && data.painRegions.hasOnly(['cabeca','pescoco','ombro-d','ombro-e','braco-d','braco-e','antebraco-d','antebraco-e','mao-d','mao-e','torax-d','torax-e','abdome','pelve','dorsal-d','dorsal-e','lombar','gluteo-d','gluteo-e','coxa-d','coxa-e','joelho-d','joelho-e','perna-d','perna-e','panturrilha-d','panturrilha-e','pe-d','pe-e'])
+        && data.painRegions is list && data.painRegions.size() <= 45
+        && data.painRegions.hasOnly(['cabeca', 'pescoco', 'ombro-d', 'ombro-e', 'braco-d', 'braco-e', 'antebraco-d', 'antebraco-e', 'mao-d', 'mao-e', 'torax-d', 'torax-e', 'abdome', 'pelve', 'dorsal-d', 'dorsal-e', 'lombar', 'gluteo-d', 'gluteo-e', 'coxa-d', 'coxa-e', 'joelho-d', 'joelho-e', 'perna-d', 'perna-e', 'panturrilha-d', 'panturrilha-e', 'pe-d', 'pe-e', 'front-cabeca', 'back-cabeca', 'front-pescoco', 'back-pescoco', 'front-ombro-d', 'back-ombro-d', 'front-ombro-e', 'back-ombro-e', 'front-braco-d', 'back-braco-d', 'front-braco-e', 'back-braco-e', 'front-antebraco-d', 'back-antebraco-d', 'front-antebraco-e', 'back-antebraco-e', 'front-mao-d', 'back-mao-d', 'front-mao-e', 'back-mao-e', 'front-torax-d', 'front-torax-e', 'front-abdome', 'front-pelve', 'back-dorsal-d', 'back-dorsal-e', 'back-lombar', 'back-gluteo-d', 'back-gluteo-e', 'front-coxa-d', 'back-coxa-d', 'front-coxa-e', 'back-coxa-e', 'front-joelho-d', 'back-joelho-d', 'front-joelho-e', 'back-joelho-e', 'front-perna-d', 'front-perna-e', 'back-panturrilha-d', 'back-panturrilha-e', 'front-pe-d', 'back-pe-d', 'front-pe-e', 'back-pe-e'])
         && data.correctionOf is string
         && (data.correctionOf == '' || (
           get(/databases/$(database)/documents/evolucoesPacientes/$(patientKey)/registros/$(data.correctionOf)).data.authorUid == request.auth.uid
@@ -226,4 +226,5 @@ service cloud.firestore {
     }
   }
 }
+
 
