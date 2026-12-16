@@ -170,8 +170,53 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+
+    function clinicalStaff() {
+      return request.auth != null && userRole() in ['admin','medico','médico','fisioterapeuta'];
+    }
+    function evolutionPatientKey(appointment) {
+      return appointment.get('patientId', '') != ''
+        ? 'id:' + appointment.patientId
+        : 'code:' + appointment.get('code', '');
+    }
+    function validEvolution(patientKey) {
+      let data = request.resource.data;
+      let appointment = get(/databases/$(database)/documents/agendamentos/$(data.appointmentId)).data;
+      return data.keys().hasOnly(['appointmentId','patientKey','patientName','patientCode','professional','date','text','eva','painRegions','painNotes','correctionOf','authorUid','authorName','createdAt'])
+        && data.keys().hasAll(['appointmentId','patientKey','patientName','patientCode','professional','date','text','eva','painRegions','painNotes','correctionOf','authorUid','authorName','createdAt'])
+        && (clinicalStaff() || professionalOwns(appointment.professional))
+        && appointment.get('locked', false) == false
+        && appointment.get('cancelled', false) == false
+        && appointment.get('patient', '') != ''
+        && (appointment.get('patientId', '') != '' || appointment.get('code', '') != '')
+        && data.patientKey == patientKey && patientKey == evolutionPatientKey(appointment)
+        && data.patientName == appointment.patient
+        && data.patientCode == appointment.get('code', '')
+        && data.professional == appointment.professional && data.date == appointment.date
+        && data.authorUid == request.auth.uid
+        && data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 200
+        && data.createdAt == request.time
+        && data.text is string && data.text.size() > 0 && data.text.size() <= 20000
+        && data.eva is int && data.eva >= 0 && data.eva <= 10
+        && data.painNotes is string && data.painNotes.size() <= 4000
+        && data.painRegions is list && data.painRegions.size() <= 29
+        && data.painRegions.hasOnly(['cabeca','pescoco','ombro-d','ombro-e','braco-d','braco-e','antebraco-d','antebraco-e','mao-d','mao-e','torax-d','torax-e','abdome','pelve','dorsal-d','dorsal-e','lombar','gluteo-d','gluteo-e','coxa-d','coxa-e','joelho-d','joelho-e','perna-d','perna-e','panturrilha-d','panturrilha-e','pe-d','pe-e'])
+        && data.correctionOf is string
+        && (data.correctionOf == '' || (
+          get(/databases/$(database)/documents/evolucoesPacientes/$(patientKey)/registros/$(data.correctionOf)).data.authorUid == request.auth.uid
+          && get(/databases/$(database)/documents/evolucoesPacientes/$(patientKey)/registros/$(data.correctionOf)).data.appointmentId == data.appointmentId
+        ));
+    }
+    match /evolucoesPacientes/{patientKey}/registros/{entryId} {
+      allow read: if clinicalStaff() || professionalOwns(resource.data.professional);
+      allow create: if request.auth != null && validEvolution(patientKey);
+      // Registros clínicos são preservados; correções são novas entradas vinculadas.
+      allow update, delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
   }
 }
+

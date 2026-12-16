@@ -1,3 +1,4 @@
+import { openPatientEvolution } from './patient-evolution.js?v=20261216-07';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js';
 import { getAnalytics, isSupported } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-analytics.js';
 import { browserLocalPersistence, browserSessionPersistence, createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword, signOut, updateProfile } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-auth.js';
@@ -281,6 +282,38 @@ function render(){
  const homePending=document.querySelector('#homePending');if(homePending)homePending.textContent=reports.filter(r=>r.status==='aguardando').length;
  renderTherapistCounts();
 }
+
+function canOpenPatientEvolution(appointment){
+ const role=normalizedRole();
+ return Boolean(appointment?.patient&&!appointment.locked&&!appointment.cancelled&&((currentUserIsAdmin&&adminFunctionsEnabled)||['medico','fisioterapeuta'].includes(role)||(role==='profissional'&&currentIndividualProfile?.activated===true&&individualProfessionalNames(currentIndividualProfile).includes(appointment.professional))));
+}
+async function showPatientEvolution(appointment){
+ if(!canOpenPatientEvolution(appointment)){showToast('A ficha de evolução está disponível ao médico ou fisioterapeuta responsável.');return}
+ const user=auth.currentUser;if(!user)return;
+ const demo=individualDemoSession?.uid===user.uid&&isIndividualDemoProfile(currentIndividualProfile)&&appointment.demo===true&&individualDemoSession.appointments.some(item=>item.id===appointment.id&&item.demo===true);
+ if(isIndividualDemoProfile(currentIndividualProfile)&&!demo){showToast('Paciente fora da demonstração.');return}
+ const session=demo?individualDemoSession:null;
+ const authorName=currentIndividualProfile?.name||currentIndividualProfile?.professionalName||user.displayName||document.querySelector('.user-area strong')?.textContent||appointment.professional;
+ await openPatientEvolution(appointment,{
+  uid:user.uid,demo,appointmentActions:session?()=>openIndividualDemoAppointment(session,appointment.date,appointment.time,Number(appointment.column)):null,confirm:message=>confirm(message),toast:showToast,
+  load:async key=>{
+   if(session)return (session.evolutions||[]).filter(item=>item.patientKey===key);
+   const reference=collection(db,'evolucoesPacientes',key,'registros');
+   if(normalizedRole()!=='profissional'){const snapshot=await getDocs(reference);return snapshot.docs.map(item=>({id:item.id,...item.data()}))}
+   const names=individualProfessionalNames(currentIndividualProfile),rows=[];
+   for(let i=0;i<names.length;i+=10){const chunk=names.slice(i,i+10),snapshot=await getDocs(query(reference,where('professional',chunk.length===1?'==':'in',chunk.length===1?chunk[0]:chunk)));snapshot.docs.forEach(item=>rows.push({id:item.id,...item.data()}))}
+   return rows;
+  },
+  save:async data=>{
+   if(auth.currentUser?.uid!==user.uid||!canOpenPatientEvolution(appointment))throw new Error('Sessão encerrada.');
+   const entry={...data,authorUid:user.uid,authorName:String(authorName).slice(0,200)};
+   if(session){entry.id='apflow-demo-evolution-'+crypto.randomUUID();entry.createdAt=new Date().toISOString();entry.demo=true;session.evolutions??=[];session.evolutions.push(entry);session.notify();return entry}
+   const reference=await addDoc(collection(db,'evolucoesPacientes',data.patientKey,'registros'),{...entry,createdAt:serverTimestamp()});
+   return {...entry,id:reference.id,createdAt:new Date().toISOString()};
+  }
+ });
+}
+
 function normalizedRole(){return String(currentUserRole||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()}
 function canEditClinicalReport(report=activeClinicalReport||pendingClinicalStart){const role=normalizedRole();return(currentUserIsAdmin&&adminFunctionsEnabled)||role==='fisioterapeuta'||role==='medico'||(role==='profissional'&&currentIndividualProfile?.activated===true&&individualProfessionalNames(currentIndividualProfile).includes(report?.therapist))}
 function canCreateReportRequest(){return['admin','gerente','atendente'].includes(normalizedRole())}
@@ -599,6 +632,7 @@ function resetAgendaMode(){
  renderAgenda();
 }
 async function handleSlotClick(slot,appointment){
+ if(canOpenPatientEvolution(appointment)&&(!agendaMode||(agendaMode==='agendar'&&normalizedRole()!=='admin'))){await showPatientEvolution(appointment);return}
  if(!agendaMode)return;
  if(appointment?.locked){
   if(agendaMode!=='destravar'){showToast('Este horário está travado. Use Destravar.');return}
@@ -652,7 +686,7 @@ function createAgendaSlot(time,column,appointment,emptyLabel){
  if(appointment?.locked){slot.classList.add('locked');slot.innerHTML=`<span class="slot-time">${time.replace(':','h')}</span><span class="slot-empty"><b>🔒 HORÁRIO TRAVADO</b></span>`}
  else if(appointment){slot.classList.add('occupied');if(moveSource?.id===appointment.id)slot.classList.add('move-source');if(selectedAgendaAppointment?.id===appointment.id)slot.classList.add('selected-patient');slot.innerHTML=`<span class="slot-time">${time.replace(':','h')}</span><span class="patient-name">${appointment.patient}</span><small>${appointment.agreement||''}</small><small>${appointment.treatment||''}</small><small>Nº ${appointment.code||''}</small><span class="patient-actions">${appointment.billed?'💼':''} ${appointment.present?'✅':''}</span>`}
  else slot.innerHTML=`<span class="slot-time">${time.replace(':','h')}</span><span class="slot-empty">${emptyLabel}</span>`;
- slot.addEventListener('click',()=>handleSlotClick(slot,appointment));slot.addEventListener('dblclick',event=>{if(appointment?.locked)return;event.preventDefault();if(appointment)openPatientRecord(appointment);else openAppointment(slot,null,'agendar')});return slot;
+ slot.addEventListener('click',()=>handleSlotClick(slot,appointment));slot.addEventListener('dblclick',event=>{if(appointment?.locked)return;event.preventDefault();if(appointment){if(!canOpenPatientEvolution(appointment))openPatientRecord(appointment)}else openAppointment(slot,null,'agendar')});return slot;
 }
 function renderAgenda(){
  const root=document.querySelector('#agendaSchedule');const selectedName=document.querySelector('#agendaProfessional').value;const professional=therapists.find(person=>person.name===selectedName);const columns=agendaColumnCount(professional);
@@ -1398,10 +1432,10 @@ function individualProfessionalNames(profile){
 function createIndividualDemoSession(user,profile,today){
  if(!isIndividualDemoProfile(profile))return null;
  const key='apflow.individualDemo.v1.'+user.uid+'.'+today;
- const session={uid:user.uid,profile,appointments:[],reports:[],onChange:null};
+ const session={uid:user.uid,profile,appointments:[],reports:[],evolutions:[],onChange:null};
  session.patients=Array.from({length:12},(_,index)=>({patient:'Paciente Demonstração '+String(index+1).padStart(2,'0'),code:'DEMO'+String(index+1).padStart(3,'0'),patientId:'apflow-demo-patient-'+index,agreement:index%2?'Particular':'Convênio demonstrativo'}));
  function seed(){
-  session.appointments=[];session.reports=[];
+  session.appointments=[];session.reports=[];session.evolutions=[];
   for(let offset=-1;offset<=3;offset++){
    const day=new Date(today+'T12:00:00');day.setDate(day.getDate()+offset);const date=dateKey(day);
    const times=['08:00','08:40','09:20','13:00','13:40','14:20'];
@@ -1412,14 +1446,14 @@ function createIndividualDemoSession(user,profile,today){
    session.reports.push({id:'apflow-demo-report-'+index,...session.patients[index],therapist:profile.professionalName,status,demo:true,purpose:'Demonstração do APFlow',hd:'Exemplo fictício para demonstração.',clinicalItem:'Histórico fictício de demonstração.',clinicalText:'Histórico fictício de demonstração.',eva:String(index%5),treatmentProtocol:'Eletroterapia + Cinesioterapia',sessionCount:10,sessionStart:today,sessionEnd:today,reportDate:today,evolution:'Conteúdo fictício para apresentar o editor de relatórios.',...(status==='entregue'?{deliveredAt:today,deliveredBy:'Demonstração'}:{})});
   }
  }
- session.notify=()=>{try{localStorage.setItem(key,JSON.stringify({appointments:session.appointments,reports:session.reports}))}catch(error){}session.onChange?.()};
+ session.notify=()=>{try{localStorage.setItem(key,JSON.stringify({appointments:session.appointments,reports:session.reports,evolutions:session.evolutions}))}catch(error){}session.onChange?.()};
  session.reset=()=>{seed();session.notify()};
- session.clear=()=>{session.appointments=[];session.reports=[];session.notify()};
+ session.clear=()=>{session.appointments=[];session.reports=[];session.evolutions=[];session.notify()};
  seed();
  try{
   const saved=JSON.parse(localStorage.getItem(key)||'null');
   if(Array.isArray(saved?.appointments)&&Array.isArray(saved?.reports)&&saved.appointments.every(item=>item.demo===true&&item.professional===profile.professionalName)&&saved.reports.every(item=>item.demo===true&&item.therapist===profile.professionalName)){
-   session.appointments=saved.appointments;session.reports=saved.reports;
+   session.appointments=saved.appointments;session.reports=saved.reports;session.evolutions=Array.isArray(saved.evolutions)?saved.evolutions.filter(item=>item.demo===true&&item.professional===profile.professionalName):[];
   }
  }catch(error){}
  return session;
@@ -1526,13 +1560,16 @@ function renderIndividualAgendaGrid(root,records,selectedDay,profile,onSelect=nu
      for(const item of entries.filter(item=>item.patient)){
       const name=document.createElement('strong');name.className='patient-name';name.textContent=item.patient;
       const detail=document.createElement('small');detail.textContent='Nº '+(item.code||'—')+' • '+(item.agreement||'');
+      if(typeof canOpenPatientEvolution==='function'&&canOpenPatientEvolution(item)){name.classList.add('evolution-patient-link');name.tabIndex=0;name.setAttribute('role','button');name.setAttribute('aria-label','Abrir evolução de '+item.patient);name.addEventListener('click',event=>{event.stopPropagation();showPatientEvolution(item)});name.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();showPatientEvolution(item)}})}
       slot.append(name,detail);
      }
      if(entries.some(item=>item.patient&&item.present)){
       const confirmed=document.createElement('span');confirmed.className='patient-actions';confirmed.textContent='✅';confirmed.setAttribute('role','img');confirmed.setAttribute('aria-label','Atendimento confirmado');slot.append(confirmed);
      }
     }else{const empty=document.createElement('span');empty.className='slot-empty';empty.textContent='Horário livre';slot.append(empty)}
-    if(onSelect){slot.tabIndex=0;slot.setAttribute('role','button');slot.addEventListener('click',()=>onSelect(time,column));slot.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onSelect(time,column)}})}
+    const evolutionEntry=entries.find(item=>item.patient&&typeof canOpenPatientEvolution==='function'&&canOpenPatientEvolution(item));
+    const selectSlot=evolutionEntry?()=>showPatientEvolution(evolutionEntry):onSelect?()=>onSelect(time,column):null;
+    if(selectSlot){slot.tabIndex=0;slot.setAttribute('role','button');slot.addEventListener('click',selectSlot);slot.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();selectSlot()}})}
     row.append(slot);
    }
    grid.append(row);
@@ -2139,3 +2176,4 @@ if(location.hash.startsWith('#convite=')){
  history.replaceState(null,'',location.pathname+location.search);
  const notice=document.createElement('p');notice.setAttribute('role','status');notice.textContent='A ativação de convites profissionais ainda não está disponível.';loginForm.before(notice);
 }
+

@@ -27,4 +27,11 @@ assert.match(root.querySelector('[data-time="08:00"][data-column="2"]').textCont
 assert.match(root.querySelector('[data-time="08:40"][data-column="3"]').textContent,/travado/);
 assert.match(root.textContent,/Encaixe/);assert.doesNotMatch(root.textContent,/Cancelado|Outro dia/);
 assert.equal(root.querySelectorAll('button').length,0,'Viewing grid must not introduce scheduling write actions');
-console.log('Individual grid checks passed: 4/5 columns, empty schedules, periods, occupied slots, locks, extra times and cancelled/day filtering.');
+const opened=[];context.canOpenPatientEvolution=item=>Boolean(item.patient);context.showPatientEvolution=item=>opened.push(item.id);
+render([{id:'clinical-1',date:'2026-12-16',time:'08:00',column:1,patient:'Paciente clínico'}]);
+const clinicalSlot=root.querySelector('[data-time="08:00"][data-column="1"]');clinicalSlot.click();
+clinicalSlot.querySelector('.patient-name').dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+assert.deepEqual(opened,['clinical-1','clinical-1'],'Card and keyboard patient action open the correct chart exactly once');
+assert.equal(root.querySelector('[data-time="08:40"][data-column="1"]').getAttribute('role'),null,'Empty real slots stay read-only');
+console.log('Individual grid checks passed: 4/5 columns, empty schedules, periods, occupied slots, locks, extra times, cancelled/day filtering and clinical patient click/keyboard routing.');
+
