@@ -1,0 +1,9 @@
+import {JSDOM} from 'jsdom';import assert from 'node:assert/strict';import {torsoContours,createPainMap} from '../patient-evolution.js';
+function polygon(path){const t=path.match(/[MLHVZ]|-?\d+(?:\.\d+)?/g);let cmd,x=0,y=0,p=[];for(let i=0;i<t.length;){if(/[MLHVZ]/.test(t[i]))cmd=t[i++];if(cmd==='Z')break;if(cmd==='M'||cmd==='L'){x=+t[i++];y=+t[i++];p.push([x,y]);if(cmd==='M')cmd='L'}else if(cmd==='H'){x=+t[i++];p.push([x,y])}else if(cmd==='V'){y=+t[i++];p.push([x,y])}}return p}
+function inside(p,x,y){let b=false;for(let i=0,j=p.length-1;i<p.length;j=i++){let [a,c]=p[i],[d,e]=p[j];if((c>y)!==(e>y)&&x<(d-a)*(y-c)/(e-c)+a)b=!b}return b}
+for(const face of ['front','back']){const p=polygon(torsoContours[face]);for(const y of [180,185,195,205,215,225]){assert.ok(!inside(p,90,y),face+' torso excludes right arm');assert.ok(!inside(p,211,y),face+' torso excludes left arm');assert.ok(inside(p,110,y)&&inside(p,190,y),face+' preserves trunk');}}
+const dom=new JSDOM('<main></main>');globalThis.document=dom.window.document;const root=document.querySelector('main');createPainMap(root,new Set(['front-abdome','front-braco-e']),true);
+assert.ok(root.querySelector('path[data-region=front-abdome]').hasAttribute('clip-path'));assert.ok(root.querySelector('path[data-region=front-torax-d]').hasAttribute('clip-path'));assert.equal(root.querySelector('path[data-region=front-braco-e]').getAttribute('clip-path'),null);
+assert.equal(root.querySelectorAll('.body-pain-overlay image[clip-path]').length,1,'Trunk-only clipping applies to visible tint as well as click targets');
+root.querySelector('.body-turn-right').click();assert.ok(root.querySelector('path[data-region=back-dorsal-d]').hasAttribute('clip-path'));
+console.log('Torso boundaries passed: anterior/posterior trunk exclude arms, torso tint and click targets share the boundary, independent arm coverage preserved.');
