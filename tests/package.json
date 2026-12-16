@@ -4,7 +4,10 @@
   "scripts": {
     "test": "firebase emulators:exec --config firebase.test.json --project demo-apflow-invites --only firestore \"node rules.test.mjs\"",
     "test:reports": "firebase emulators:exec --config firebase.test.json --project demo-apflow-reports --only firestore \"node report-rules.test.mjs\"",
-    "test:mobile": "node mobile-ui.test.cjs"
+    "test:mobile": "node mobile-ui.test.cjs",
+    "test:demo": "node demo-isolation.test.cjs",
+    "test:multi-ui": "node multi-agenda-ui.test.cjs",
+    "test:multi-rules": "firebase emulators:exec --config firebase.test.json --project demo-apflow-multi --only firestore \"node multi-agenda-rules.test.mjs\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "6.0.0",

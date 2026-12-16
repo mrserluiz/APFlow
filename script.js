@@ -75,7 +75,7 @@ function professionalStoredNames(name){
 let selectedDate=new Date();
 let calendarMonth=new Date(selectedDate.getFullYear(),selectedDate.getMonth(),1);
 const agendaSlots={manha:['08:00','08:40','09:20','10:00','10:40','11:20'],tarde:['13:00','13:40','14:20','15:00','15:40','16:20','17:00','17:40','18:20']};
-const roles=['Admin','Financeiro','Gerente','Atendente','Fisioterapeuta','Médico','Enfermagem','Técnico'];
+const roles=['Profissional','Admin','Financeiro','Gerente','Atendente','Fisioterapeuta','Médico','Enfermagem','Técnico'];
 const colors={aguardando:'#c88313',confeccao:'#377ea7',pronto:'#2f8a68',entregue:'#6d7d86'};
 const labels={aguardando:'Aguardando',confeccao:'Em confecção',pronto:'Pronto',entregue:'Entregue'};
 const lists={aguardando:document.querySelector('#waitingList'),confeccao:document.querySelector('#draftList'),pronto:document.querySelector('#readyList'),entregue:document.querySelector('#deliveredList')};
@@ -282,7 +282,7 @@ function render(){
  renderTherapistCounts();
 }
 function normalizedRole(){return String(currentUserRole||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()}
-function canEditClinicalReport(report=activeClinicalReport||pendingClinicalStart){const role=normalizedRole();return(currentUserIsAdmin&&adminFunctionsEnabled)||role==='fisioterapeuta'||role==='medico'||(role==='profissional'&&currentIndividualProfile?.activated===true&&report?.therapist===currentIndividualProfile.professionalName)}
+function canEditClinicalReport(report=activeClinicalReport||pendingClinicalStart){const role=normalizedRole();return(currentUserIsAdmin&&adminFunctionsEnabled)||role==='fisioterapeuta'||role==='medico'||(role==='profissional'&&currentIndividualProfile?.activated===true&&individualProfessionalNames(currentIndividualProfile).includes(report?.therapist))}
 function canCreateReportRequest(){return['admin','gerente','atendente'].includes(normalizedRole())}
 function applyReportRolePermissions(){
  const allowed=canCreateReportRequest();
@@ -351,10 +351,15 @@ function fillClinicalPreview(report){
  document.querySelector('#clinicalDocumentDate').textContent=reportBrDate(report.reportDate)||report.finalizedDate||new Intl.DateTimeFormat('pt-BR').format(new Date());
 }
 function openClinicalPreview(report){
- activeClinicalReport={...report};fillClinicalPreview(report);const delivered=report.status==='entregue';document.querySelector('#markClinicalDelivered').hidden=report.status!=='pronto'||normalizedRole()==='profissional';document.querySelector('#editDeliveredClinicalReport').hidden=!delivered||!canEditClinicalReport(report);document.querySelector('#archiveClinicalReport').hidden=!delivered||normalizedRole()==='profissional';document.querySelector('#deleteClinicalReport').hidden=!delivered||!currentUserIsAdmin;document.querySelector('#clinicalPreviewDialog').showModal()
+ activeClinicalReport={...report};fillClinicalPreview(report);document.querySelector('.clinical-document').dataset.demo=String(Boolean(findIndividualDemoReport(report.id)));const delivered=report.status==='entregue';document.querySelector('#markClinicalDelivered').hidden=report.status!=='pronto'||(normalizedRole()==='profissional'&&!findIndividualDemoReport(report.id));document.querySelector('#editDeliveredClinicalReport').hidden=!delivered||!canEditClinicalReport(report);document.querySelector('#archiveClinicalReport').hidden=!delivered||(normalizedRole()==='profissional'&&!findIndividualDemoReport(report.id));document.querySelector('#deleteClinicalReport').hidden=!delivered||!currentUserIsAdmin;document.querySelector('#clinicalPreviewDialog').showModal()
 }
 async function updateReportDelivery(action){
  if(!activeClinicalReport?.id)return;const id=activeClinicalReport.id;
+ if(findIndividualDemoReport(id)){
+  if(action==='delete')return;
+  updateIndividualDemoReport(id,action==='archive'?{status:'arquivado',archivedAt:serverTimestamp(),archivedBy:auth.currentUser.uid}:{status:'entregue',deliveredAt:serverTimestamp(),deliveredBy:auth.currentUser.uid});
+  document.querySelector('#clinicalPreviewDialog').close();activeClinicalReport=null;showToast('Demonstração atualizada.');return;
+ }
  if(action==='delete'){if(!currentUserIsAdmin){showToast('Somente o administrador pode excluir relatórios.');return}if(!confirm(`Excluir definitivamente o relatório de ${activeClinicalReport.patient}? Esta ação não pode ser desfeita.`))return}
  const button=action==='delivered'?document.querySelector('#markClinicalDelivered'):action==='archive'?document.querySelector('#archiveClinicalReport'):document.querySelector('#deleteClinicalReport');button.disabled=true;
  try{
@@ -386,7 +391,12 @@ async function saveClinicalReport(finalize){
  const button=finalize?document.querySelector('#finalizeClinicalReport'):document.querySelector('#saveClinicalDraft');button.disabled=true;const original=button.textContent;button.textContent=finalize?'Finalizando...':'Salvando...';
  try{
   if(finalize&&!correcting){payload.finalizedAt=serverTimestamp();payload.finalizedDate=new Intl.DateTimeFormat('pt-BR').format(new Date());payload.finalizedByName=auth.currentUser?.displayName||activeClinicalReport?.therapist||'Profissional responsável'}
-  await runTransaction(db,async transaction=>{
+  if(findIndividualDemoReport(id)){
+   const latest=findIndividualDemoReport(id);
+   if(latest.status!==activeClinicalReport.status)throw new Error('O relatório foi alterado. Atualize a lista antes de salvar.');
+   if(correcting){payload.correctedAt=serverTimestamp();payload.correctedBy=auth.currentUser.uid;payload.correctionCount=Number(latest.correctionCount||0)+1}
+   updateIndividualDemoReport(id,payload);
+  }else await runTransaction(db,async transaction=>{
    const reference=doc(db,'relatorios',id),snapshot=await transaction.get(reference),latest=snapshot.data();
    if(!latest||latest.status!==activeClinicalReport.status||latest.therapist!==activeClinicalReport.therapist||(latest.updatedAt?.toMillis&&activeClinicalReport.updatedAt?.toMillis&&latest.updatedAt.toMillis()!==activeClinicalReport.updatedAt.toMillis()))throw new Error('O relatório foi alterado. Atualize a lista antes de salvar.');
    if(correcting){payload.correctedAt=serverTimestamp();payload.correctedBy=auth.currentUser.uid;payload.correctionCount=Number(latest.correctionCount||0)+1}
@@ -1378,7 +1388,116 @@ document.querySelector('#forgotPassword').addEventListener('click',async()=>{
 
 document.querySelector('#refreshAppButton')?.addEventListener('click',()=>location.reload());
 document.querySelector('#logoutButton').addEventListener('click',async()=>{await signOut(auth);location.reload()});
-function renderIndividualAgendaGrid(root,records,selectedDay,profile){
+
+let individualDemoSession=null;
+function isIndividualDemoProfile(profile){return profile?.role==='profissional'&&profile.professionalId==='pfH7MGmMNMiQbd52XtNM'&&profile.professionalName==='Dr.Teste'}
+function individualProfessionalNames(profile){
+ if(isIndividualDemoProfile(profile))return [profile.professionalName];
+ return [...new Set((Array.isArray(profile?.professionalNames)?profile.professionalNames:[profile?.professionalName]).filter(name=>typeof name==='string'&&name.trim()))];
+}
+function createIndividualDemoSession(user,profile,today){
+ if(!isIndividualDemoProfile(profile))return null;
+ const key='apflow.individualDemo.v1.'+user.uid+'.'+today;
+ const session={uid:user.uid,profile,appointments:[],reports:[],onChange:null};
+ session.patients=Array.from({length:12},(_,index)=>({patient:'Paciente Demonstração '+String(index+1).padStart(2,'0'),code:'DEMO'+String(index+1).padStart(3,'0'),patientId:'apflow-demo-patient-'+index,agreement:index%2?'Particular':'Convênio demonstrativo'}));
+ function seed(){
+  session.appointments=[];session.reports=[];
+  for(let offset=-1;offset<=3;offset++){
+   const day=new Date(today+'T12:00:00');day.setDate(day.getDate()+offset);const date=dateKey(day);
+   const times=['08:00','08:40','09:20','13:00','13:40','14:20'];
+   for(let index=0;index<12;index++)session.appointments.push({id:'apflow-demo-appointment-'+date+'-'+index,...session.patients[index],professional:profile.professionalName,date,time:times[Math.floor(index/2)],column:index%4+1,present:index%3===0,demo:true});
+   session.appointments.push({id:'apflow-demo-lock-'+date,professional:profile.professionalName,date,time:'10:00',column:2,locked:true,demo:true});
+  }
+  for(const [index,status] of ['aguardando','aguardando','aguardando','aguardando','confeccao','confeccao','pronto','entregue'].entries()){
+   session.reports.push({id:'apflow-demo-report-'+index,...session.patients[index],therapist:profile.professionalName,status,demo:true,purpose:'Demonstração do APFlow',hd:'Exemplo fictício para demonstração.',clinicalItem:'Histórico fictício de demonstração.',clinicalText:'Histórico fictício de demonstração.',eva:String(index%5),treatmentProtocol:'Eletroterapia + Cinesioterapia',sessionCount:10,sessionStart:today,sessionEnd:today,reportDate:today,evolution:'Conteúdo fictício para apresentar o editor de relatórios.',...(status==='entregue'?{deliveredAt:today,deliveredBy:'Demonstração'}:{})});
+  }
+ }
+ session.notify=()=>{try{localStorage.setItem(key,JSON.stringify({appointments:session.appointments,reports:session.reports}))}catch(error){}session.onChange?.()};
+ session.reset=()=>{seed();session.notify()};
+ session.clear=()=>{session.appointments=[];session.reports=[];session.notify()};
+ seed();
+ try{
+  const saved=JSON.parse(localStorage.getItem(key)||'null');
+  if(Array.isArray(saved?.appointments)&&Array.isArray(saved?.reports)&&saved.appointments.every(item=>item.demo===true&&item.professional===profile.professionalName)&&saved.reports.every(item=>item.demo===true&&item.therapist===profile.professionalName)){
+   session.appointments=saved.appointments;session.reports=saved.reports;
+  }
+ }catch(error){}
+ return session;
+}
+function findIndividualDemoReport(id){return individualDemoSession?.uid===auth.currentUser?.uid?individualDemoSession.reports.find(report=>report.id===id&&report.demo===true):null}
+function updateIndividualDemoReport(id,payload){
+ const report=findIndividualDemoReport(id);if(!report)throw new Error('Relatório demonstrativo não encontrado.');
+ const timestampFields=['updatedAt','finalizedAt','startedAt','correctedAt','deliveredAt','archivedAt'];
+ const update={...payload};timestampFields.forEach(field=>{if(field in update)update[field]=new Date().toISOString()});
+ Object.assign(report,update);individualDemoSession.notify();return {...report};
+}
+function openIndividualDemoAppointment(session,date,time,column){
+ if(session!==individualDemoSession||session.uid!==auth.currentUser?.uid)return;
+ const entry=session.appointments.find(item=>item.date===date&&item.time===time&&Number(item.column)===column&&!item.cancelled);
+ const dialog=document.createElement('dialog');dialog.className='individual-welcome';
+ const heading=document.createElement('h2');heading.textContent='Demonstração — '+time;
+ const note=document.createElement('p');note.textContent=entry?.locked?'Horário travado':entry?.patient||'Horário livre';
+ dialog.append(heading,note);
+ const action=(text,handler)=>{const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=text;button.onclick=()=>{handler();session.notify();dialog.close()};dialog.append(button)};
+ if(entry?.locked)action('Destravar horário',()=>{entry.cancelled=true});
+ else if(entry?.patient){
+  action(entry.present?'Desfazer confirmação':'Confirmar presença',()=>{entry.present=!entry.present});
+  action('Desmarcar paciente',()=>{entry.cancelled=true});
+ }else{
+  const label=document.createElement('label');label.textContent='Paciente fictício';
+  const select=document.createElement('select');
+  session.patients.forEach((patient,index)=>{const option=document.createElement('option');option.value=String(index);option.textContent=patient.patient;select.append(option)});
+  label.append(select);dialog.append(label);
+  action('Salvar agendamento',()=>session.appointments.push({id:'apflow-demo-appointment-'+crypto.randomUUID(),...session.patients[Number(select.value)],professional:session.profile.professionalName,date,time,column,demo:true}));
+  action('Travar horário',()=>session.appointments.push({id:'apflow-demo-lock-'+crypto.randomUUID(),professional:session.profile.professionalName,date,time,column,locked:true,demo:true}));
+ }
+ const close=document.createElement('button');close.type='button';close.className='secondary';close.textContent='Fechar';close.onclick=()=>dialog.close();dialog.append(close);
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
+}
+async function openUserAgendaAssignments(uid,user){
+ if(!currentUserIsAdmin||!adminFunctionsEnabled)return;
+ const dialog=document.createElement('dialog');dialog.className='individual-welcome';
+ const heading=document.createElement('h2');heading.textContent='Vincular agendas — '+(user.name||user.username||'Profissional');
+ const note=document.createElement('p');note.textContent='Selecione as agendas e setores que esta conta poderá acessar. O acesso será individual.';
+ const list=document.createElement('div');list.className='agenda-assignment-options';
+ const selectedIds=new Set(user.professionalIds||[user.professionalId].filter(Boolean));
+ const selectedNames=new Set(individualProfessionalNames(user));
+ const options=therapists.filter(person=>person.active!==false&&(!isIndividualDemoProfile(user)||person.id===user.professionalId));
+ options.forEach(person=>{
+  const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.value=person.id;input.checked=selectedIds.has(person.id)||selectedNames.has(person.name);
+  if(person.id===user.professionalId){input.checked=true;input.disabled=true}
+  const text=document.createElement('span');text.textContent=person.name+' — '+procedureName(person)+(person.id===user.professionalId?' (principal)':'');
+  label.append(input,text);list.append(label);
+ });
+ const error=document.createElement('p');error.setAttribute('role','alert');
+ const save=document.createElement('button');save.type='button';save.className='primary';save.textContent='Salvar vínculos';
+ save.onclick=async()=>{
+  const ids=[...list.querySelectorAll('input:checked')].map(input=>input.value);
+  if(!ids.length){error.textContent='Selecione pelo menos uma agenda.';return}
+  save.disabled=true;error.textContent='';
+  try{
+   const chosen=options.filter(person=>ids.includes(person.id));
+   const primary=chosen.find(person=>person.id===user.professionalId)||chosen[0];
+   const reference=doc(db,'usuarios',uid);
+   await runTransaction(db,async tx=>{
+    const userSnapshot=await tx.get(reference);const current=userSnapshot.data();
+    if(!current||current.professionalId!==user.professionalId)throw new Error('O vínculo foi alterado. Feche e abra novamente.');
+    const accessRef=doc(db,'acessosProfissionais',primary.id);
+    const [access,...professionalDocs]=await Promise.all([tx.get(accessRef),...chosen.map(person=>tx.get(doc(db,'profissionais',person.id)))]);
+    if(access.data()?.uid&&access.data().uid!==uid)throw new Error('A agenda principal já pertence a outra conta.');
+    chosen.forEach((person,index)=>{if(!professionalDocs[index].exists())tx.set(doc(db,'profissionais',person.id),{name:person.name,profession:person.profession||procedureName(person),scheduleGroup:procedureName(person),agendaColumns:agendaColumnCount(person),active:true})});
+    const assignments=chosen.map(person=>({professionalId:person.id,professionalName:person.name,scheduleGroup:procedureName(person),agendaColumns:agendaColumnCount(person)}));
+    tx.update(reference,{role:'profissional',activated:current.activated!==false,professionalId:primary.id,professionalName:primary.name,professionalIds:ids,professionalNames:[...new Set(chosen.map(person=>person.name))],agendaAssignments:assignments,agendaIdsByName:Object.fromEntries(chosen.map(person=>[person.name,person.id])),updatedAt:serverTimestamp()});
+    if(!access.data()?.uid)tx.set(accessRef,{uid,email:current.email||''});
+   });
+   dialog.close();showToast('Agendas vinculadas. O profissional verá os novos vínculos no próximo acesso.');
+  }catch(reason){console.error(reason);error.textContent=reason.message||'Não foi possível salvar os vínculos.'}finally{save.disabled=false}
+ };
+ const close=document.createElement('button');close.type='button';close.className='secondary';close.textContent='Fechar';close.onclick=()=>dialog.close();
+ dialog.append(heading,note,list,error,save,close);dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
+}
+
+function renderIndividualAgendaGrid(root,records,selectedDay,profile,onSelect=null){
  const day=records.filter(item=>item.date===selectedDay&&item.cancelled!==true&&item.locked!==false);
  const defaults=defaultProfessionals.find(person=>(profile.professionalId&&person.id===profile.professionalId)||person.name===profile.professionalName||currentProfessionalName(person.name)===profile.professionalName);
  const columns=agendaColumnCount({agendaColumns:profile.agendaColumns||defaults?.agendaColumns||Math.max(4,...day.map(item=>Number(item.column)||0))});
@@ -1410,6 +1529,7 @@ function renderIndividualAgendaGrid(root,records,selectedDay,profile){
       slot.append(name,detail);
      }
     }else{const empty=document.createElement('span');empty.className='slot-empty';empty.textContent='Horário livre';slot.append(empty)}
+    if(onSelect){slot.tabIndex=0;slot.setAttribute('role','button');slot.addEventListener('click',()=>onSelect(time,column));slot.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onSelect(time,column)}})}
     row.append(slot);
    }
    grid.append(row);
@@ -1462,16 +1582,25 @@ async function openIndividualAccess(user,profile){
  panel.className='individual-welcome';
  panel.replaceChildren(title,greeting,closeWelcome);
  switchPage('agendas',false);
+ const assignedNames=individualProfessionalNames(profile);
+ let selectedAgendaName=profile.professionalName;
+ const agendaSelect=document.createElement('select');agendaSelect.setAttribute('aria-label','Agenda ou setor');
+ assignedNames.forEach(name=>{const assignment=profile.agendaAssignments?.find(item=>item.professionalName===name);const option=document.createElement('option');option.value=name;option.textContent=name+(assignment?.scheduleGroup?' — '+assignment.scheduleGroup:'');agendaSelect.append(option)});
+ agendaSelect.value=selectedAgendaName;
  const todayKey=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const dateLabel=document.createElement('label');dateLabel.textContent='Dia da agenda';
  const date=document.createElement('input');date.type='date';date.value=todayKey();dateLabel.append(date);
  const controls=document.createElement('div');controls.className='individual-day-controls';controls.append(dateLabel);
+ if(assignedNames.length>1){const agendaLabel=document.createElement('label');agendaLabel.textContent='Agenda / setor';agendaLabel.append(agendaSelect);controls.prepend(agendaLabel)}
+ agendaSelect.addEventListener('change',()=>{selectedAgendaName=agendaSelect.value;renderDay()});
  const agendaOut=document.createElement('section');agendaOut.setAttribute('aria-live','polite');
  const reportOut=document.createElement('section');reportOut.setAttribute('aria-live','polite');
  out.replaceChildren(workspaceTitle,controls,agendaOut);
  reportOut.className='individual-workspace individual-report-workspace';reportPage.append(reportOut);
  let ownAppointments=[],ownReports=[],appointmentError='',reportError='',stops=[];
  let agendaLoaded=false,reportsLoaded=false;
+ individualDemoSession=isIndividualDemoProfile(profile)?createIndividualDemoSession(user,profile,todayKey()):null;
+ const demoSession=individualDemoSession;
  function renderWelcome(){
   const today=todayKey();
   const scheduled=ownAppointments.filter(item=>item.date===today&&item.patient&&!item.cancelled&&!item.locked);
@@ -1487,10 +1616,12 @@ async function openIndividualAccess(user,profile){
   agendaOut.replaceChildren(heading);
   if(!date.value){const message=document.createElement('p');message.textContent='Escolha uma data e toque em Ver agenda.';agendaOut.append(message);return}
   if(appointmentError){const error=document.createElement('p');error.textContent=appointmentError;agendaOut.append(error);return}
-  const day=ownAppointments.filter(item=>item.date===date.value&&item.patient&&!item.cancelled&&!item.locked).sort((a,b)=>String(a.time).localeCompare(String(b.time))||Number(a.column)-Number(b.column));
+  const agendaRecords=assignedNames.length===1?ownAppointments:ownAppointments.filter(item=>item.professional===selectedAgendaName);
+  const day=agendaRecords.filter(item=>item.date===date.value&&item.patient&&!item.cancelled&&!item.locked).sort((a,b)=>String(a.time).localeCompare(String(b.time))||Number(a.column)-Number(b.column));
   const summary=document.createElement('p');summary.textContent=day.length+' atendimento(s) nesta data.';agendaOut.append(summary);
   if(!day.length){const empty=document.createElement('p');empty.textContent='Nenhum atendimento agendado para este dia.';agendaOut.append(empty)}
-  renderIndividualAgendaGrid(agendaOut,ownAppointments,date.value,profile);
+  const assignment=profile.agendaAssignments?.find(item=>item.professionalName===selectedAgendaName);
+  renderIndividualAgendaGrid(agendaOut,agendaRecords,date.value,{...profile,...assignment,professionalName:selectedAgendaName},demoSession?(time,column)=>openIndividualDemoAppointment(demoSession,date.value,time,column):null);
  }
  function renderOwnReports(){
   renderWelcome();
@@ -1518,21 +1649,35 @@ async function openIndividualAccess(user,profile){
  button('Ver agenda',()=>{renderDay();agendaOut.scrollIntoView?.({block:'nearest',behavior:'smooth'})});
  function connect(){
   stops.forEach(stop=>stop());stops=[];
-  appointmentError='Carregando agenda…';reportError='Carregando relatórios…';renderDay();renderOwnReports();
-  // A consulta usa apenas o profissional; a data é filtrada localmente, sem índice composto.
-  stops.push(onSnapshot(query(collection(db,'agendamentos'),where('professional','==',profile.professionalName)),snapshot=>{
-   if(auth.currentUser?.uid!==user.uid||!out.isConnected)return;
-   ownAppointments=snapshot.docs.map(item=>({id:item.id,...item.data()}));appointmentError='';agendaLoaded=true;renderDay();
-  },error=>{console.error(error);appointmentError='Não foi possível carregar sua agenda. Toque em Atualizar para tentar novamente.';renderDay()}));
-  stops.push(onSnapshot(query(collection(db,'relatorios'),where('therapist','==',profile.professionalName)),snapshot=>{
-   if(auth.currentUser?.uid!==user.uid||!out.isConnected)return;
-   ownReports=snapshot.docs.map(item=>({id:item.id,...item.data()}));reportError='';reportsLoaded=true;renderOwnReports();
-  },error=>{console.error(error);reportError='Não foi possível carregar seus relatórios. Sua agenda continua disponível.';renderOwnReports()}));
+  if(demoSession){
+   demoSession.onChange=()=>{ownAppointments=demoSession.appointments;ownReports=demoSession.reports;appointmentError='';reportError='';agendaLoaded=true;reportsLoaded=true;renderDay();renderOwnReports()};
+   demoSession.onChange();return;
+  }
+  appointmentError='Carregando agenda…';reportError='Carregando relatórios…';agendaLoaded=false;reportsLoaded=false;renderDay();renderOwnReports();
+  const chunks=[];for(let offset=0;offset<assignedNames.length;offset+=10)chunks.push(assignedNames.slice(offset,offset+10));
+  const appointmentChunks=new Map(),reportChunks=new Map();
+  for(const [index,names] of chunks.entries()){
+   stops.push(onSnapshot(query(collection(db,'agendamentos'),where('professional',names.length===1?'==':'in',names.length===1?names[0]:names)),snapshot=>{
+    if(auth.currentUser?.uid!==user.uid||!out.isConnected)return;
+    appointmentChunks.set(index,snapshot.docs.map(item=>({id:item.id,...item.data()})));ownAppointments=[...appointmentChunks.values()].flat();agendaLoaded=appointmentChunks.size===chunks.length;appointmentError=agendaLoaded?'':'Carregando agenda…';renderDay();
+   },error=>{console.error(error);appointmentError='Não foi possível carregar sua agenda. Toque em Atualizar para tentar novamente.';renderDay()}));
+   stops.push(onSnapshot(query(collection(db,'relatorios'),where('therapist',names.length===1?'==':'in',names.length===1?names[0]:names)),snapshot=>{
+    if(auth.currentUser?.uid!==user.uid||!out.isConnected)return;
+    reportChunks.set(index,snapshot.docs.map(item=>({id:item.id,...item.data()})));ownReports=[...reportChunks.values()].flat();reportsLoaded=reportChunks.size===chunks.length;reportError=reportsLoaded?'':'Carregando relatórios…';renderOwnReports();
+   },error=>{console.error(error);reportError='Não foi possível carregar seus relatórios. Sua agenda continua disponível.';renderOwnReports()}));
+  }
  }
+
  button('Atualizar',connect);
+ if(demoSession){
+  const banner=document.createElement('p');banner.className='individual-demo-banner';banner.textContent='DEMONSTRAÇÃO — dados fictícios. As alterações ficam somente neste navegador.';
+  out.insertBefore(banner,controls);
+  button('Reiniciar demonstração',()=>{if(confirm('Recriar os exemplos fictícios desta demonstração?'))demoSession.reset()});
+  button('Limpar demonstração',()=>{if(confirm('Limpar somente os dados fictícios desta demonstração?'))demoSession.clear()});
+ }
  date.addEventListener('change',renderDay);date.addEventListener('input',renderDay);
  panel.addEventListener('close',()=>{panel.remove();out.scrollIntoView?.({block:'start'})},{once:true});
- const stopAuth=onAuthStateChanged(auth,current=>{if(current?.uid===user.uid)return;stops.forEach(stop=>stop());stopAuth();panel.remove();out.remove();reportOut.remove();document.body.classList.remove('individual-session')});
+ const stopAuth=onAuthStateChanged(auth,current=>{if(current?.uid===user.uid)return;stops.forEach(stop=>stop());if(demoSession&&individualDemoSession===demoSession)individualDemoSession=null;stopAuth();panel.remove();out.remove();reportOut.remove();document.body.classList.remove('individual-session')});
  connect();
 
 }
@@ -1613,7 +1758,9 @@ function connectAdminUsers(){
    row.innerHTML=`<div class="admin-user-identity"><strong>${user.name||user.username}</strong><small>@${user.username}${user.email?` • ${user.email}`:''}</small></div><div class="admin-user-actions"><select aria-label="Cargo de ${user.name||user.username}">${roles.map(role=>`<option value="${role.toLowerCase()}" ${user.role===role.toLowerCase()?'selected':''}>${role}</option>`).join('')}</select><button class="secondary admin-access-button" type="button">Alterar acesso</button></div>`;
    const select=row.querySelector('select');
    select.addEventListener('change',async()=>{const previous=user.role||'equipe';const next=select.value;if(next==='admin'&&previous!=='admin'&&!confirm(`Tornar ${user.name||user.username} administrador? Esta conta terá acesso a todas as configurações do APFlow.`)){select.value=previous;return}select.disabled=true;try{await updateDoc(doc(db,'usuarios',item.id),{role:next,updatedAt:serverTimestamp()});showToast(next==='admin'?'Usuário promovido a administrador.':'Cargo atualizado.')}catch(error){console.error(error);select.value=previous;showToast('Não foi possível atualizar o cargo.')}finally{select.disabled=false}});
-   row.querySelector('.admin-access-button').addEventListener('click',()=>openAdminAccessDialog(item.id,user));list.append(row);
+   row.querySelector('.admin-access-button').addEventListener('click',()=>openAdminAccessDialog(item.id,user));
+   const agendas=document.createElement('button');agendas.type='button';agendas.className='secondary';agendas.textContent='Vincular agendas';agendas.addEventListener('click',()=>openUserAgendaAssignments(item.id,user));row.querySelector('.admin-user-actions').append(agendas);
+   list.append(row);
   });
  },error=>{console.error(error);document.querySelector('#userRoleList').innerHTML='<p class="empty-mini">Sem permissão para visualizar usuários.</p>'});
 }
@@ -1631,18 +1778,11 @@ function demoSlotsFor(person){
 async function commitBatches(operations){
  for(let start=0;start<operations.length;start+=400){const batch=writeBatch(db);operations.slice(start,start+400).forEach(operation=>operation(batch));await batch.commit()}
 }
-async function generateDemoSchedule(event){
- if(!currentUserIsAdmin||!adminFunctionsEnabled){showToast('Somente o administrador pode gerar a demonstração.');return}
- const button=event?.currentTarget||document.querySelector('#generateDemoSchedule');const date=dateKey(selectedDate);
- if(!confirm(`Criar pacientes fictícios nas células vazias de ${longDate(selectedDate)}?`))return;
- button.disabled=true;button.textContent='Gerando...';
- try{
-  const existingSnapshot=await getDocs(query(collection(db,'agendamentos'),where('date','==',date)));const occupied=new Set(existingSnapshot.docs.map(item=>{const value=item.data();return `${value.professional}|${value.time}|${value.column}`}));
-  const people=therapists.filter(person=>person.active!==false);const operations=[];let patientIndex=Math.floor(Math.random()*demoPatients.length);
-  people.forEach(person=>{const columns=agendaColumnCount(person);demoSlotsFor(person).forEach(time=>{for(let column=1;column<=columns;column++){const key=`${person.name}|${time}|${column}`;if(occupied.has(key)||Math.random()>0.42)continue;const fake=demoPatients[patientIndex++%demoPatients.length];const reference=doc(collection(db,'agendamentos'));operations.push(batch=>batch.set(reference,{professional:person.name,date,time,column,patient:fake[0],code:fake[1],agreement:fake[2],treatment:fake[3],present:Math.random()<0.22,billed:Math.random()<0.18,cancelled:false,demo:true,createdAt:serverTimestamp(),updatedAt:serverTimestamp()}))}})});
-  await commitBatches(operations);showToast(`${operations.length} agendamentos fictícios criados.`);adminDialog.close();connectAppointments()
- }catch(error){console.error(error);showToast('Não foi possível gerar a agenda de demonstração.')}finally{button.disabled=false;button.textContent='Gerar demonstração'}
+async function generateDemoSchedule(){
+ if(!currentUserIsAdmin||!adminFunctionsEnabled){showToast('Somente o administrador pode acessar esta opção.');return}
+ showToast('A demonstração isolada está disponível na conta Dr.Teste. Entre nessa conta para testar, reiniciar ou limpar somente os exemplos fictícios.','info',8000);
 }
+
 async function clearAllSchedules(event){
  if(!currentUserIsAdmin||!adminFunctionsEnabled){showToast('Somente o administrador pode limpar as agendas.');return}
  const confirmation=prompt('Esta ação apagará TODAS as agendas e seus históricos. Digite LIMPAR para confirmar:');if(confirmation!=='LIMPAR')return;
@@ -1668,6 +1808,7 @@ function cancelClinicalStart(){pendingClinicalStart=null;clinicalStartDialog.clo
 document.querySelectorAll('#closeClinicalStart,#cancelClinicalStart').forEach(button=>button.addEventListener('click',cancelClinicalStart));
 clinicalStartDialog.addEventListener('cancel',()=>{pendingClinicalStart=null});
 async function updateWaitingRequest(id,payload){
+ if(findIndividualDemoReport(id)){if(findIndividualDemoReport(id).status!=='aguardando')throw new Error('Solicitação não está mais aguardando.');updateIndividualDemoReport(id,payload);return}
  const reference=doc(db,'relatorios',id);
  await runTransaction(db,async transaction=>{
   const snapshot=await transaction.get(reference);

@@ -880,3 +880,9 @@ body.individual-session .individual-workspace{width:100%;max-width:none;margin:0
 .individual-schedule-grid .column-markers span{height:auto;min-height:24px;padding:4px 6px;color:#fff;font-size:12px;font-weight:700}
 .individual-grid-hint{font-size:13px;color:#456579}
 @media(min-width:1000px){.individual-grid-hint{display:none}}
+
+.individual-demo-banner{padding:12px;border:1px solid #d4b05c;border-radius:8px;background:#fff5d8;color:#664a13;font-weight:700}
+.agenda-assignment-options{display:grid;gap:8px;max-height:45vh;overflow:auto;margin-block:16px}
+.agenda-assignment-options label{display:flex;align-items:center;gap:10px;padding:8px;border:1px solid #c9d8e1;border-radius:6px}
+.agenda-assignment-options input{width:20px;height:20px;flex:none}
+.clinical-document[data-demo="true"]::before{content:"DEMONSTRAÇÃO — DADOS FICTÍCIOS";display:block;text-align:center;padding:8px;font-weight:700;color:#765619;border:1px solid currentColor;margin-bottom:12px}
