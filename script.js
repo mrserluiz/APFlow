@@ -1185,6 +1185,8 @@ document.querySelectorAll('.password-toggle').forEach(button=>{
  });
 });
 let registrationInProgress=false;
+let authenticatedRoute=null;
+let authenticatedWorkspaceUid=null;
 let firestoreConnected=false;
 let therapistsConnected=false;
 let usersConnected=false;
@@ -1283,11 +1285,12 @@ codeInputs.forEach((input,index)=>{
 });
 
 loginForm.addEventListener('submit',async event=>{
- event.preventDefault();const data=new FormData(loginForm);const button=loginForm.querySelector('button');const error=document.querySelector('#loginError');
+ event.preventDefault();const data=new FormData(loginForm);const button=loginForm.querySelector('[type="submit"]');const error=document.querySelector('#loginError');
  error.textContent='';button.disabled=true;button.textContent='Entrando...';
  try{
    await setPersistence(auth,data.get('remember')?browserLocalPersistence:browserSessionPersistence);
-   await signInCompatible(data.get('username'),data.get('password'));
+   const credential=await signInCompatible(data.get('username'),data.get('password'));
+   await routeAuthenticatedUser(credential.user);
  }catch(reason){error.textContent=firebaseMessage(reason)}
  finally{button.disabled=false;button.textContent='Entrar'}
 });
@@ -1500,22 +1503,44 @@ async function openIndividualAccess(user,profile){
 
 }
 async function routeAuthenticatedUser(user){
- try{
-  const snapshot=await getDoc(doc(db,'usuarios',user.uid));
-  if(auth.currentUser?.uid!==user.uid)return;
-  if(!snapshot.exists()){showLogin();showToast('Conta sem perfil autorizado. Procure a Administração.');return;}
-  const profile=snapshot.data();
-  if(profile.role==='profissional'){
-   currentIndividualProfile=profile;currentUserRole='profissional';currentUserIsAdmin=false;
-   loginScreen.classList.add('hidden');
-   await openIndividualAccess(user,profile);
-   return;
-  }
-  await revealApp(user);
- }catch(error){showLogin();showToast('Não foi possível validar a conta.');}
+ if(auth.currentUser?.uid!==user.uid)return false;
+ if(authenticatedWorkspaceUid===user.uid){loginScreen.classList.add('hidden');return true;}
+ if(authenticatedRoute?.uid===user.uid)return authenticatedRoute.promise;
+ const route={uid:user.uid,promise:null};
+ authenticatedRoute=route;
+ route.promise=(async()=>{
+  let stage='profile';
+  try{
+   const snapshot=await getDoc(doc(db,'usuarios',user.uid));
+   if(auth.currentUser?.uid!==user.uid)return false;
+   if(!snapshot.exists()){
+    showLogin();document.querySelector('#loginError').textContent='Seu login foi aceito, mas o cadastro ainda não foi vinculado. Volte a Criar uma nova conta com o mesmo e-mail, a mesma senha e um código válido.';return false;
+   }
+   const profile=snapshot.data();stage='workspace';
+   if(profile.role==='profissional'){
+    currentIndividualProfile=profile;currentUserRole='profissional';currentUserIsAdmin=false;
+    loginScreen.classList.add('hidden');
+    await openIndividualAccess(user,profile);
+   }else await revealApp(user);
+   authenticatedWorkspaceUid=user.uid;
+   document.querySelector('#loginError').textContent='';
+   return true;
+  }catch(error){
+   console.error('Falha ao abrir acesso autenticado:',stage,error);
+   authenticatedWorkspaceUid=null;
+   document.querySelectorAll('dialog[aria-label="Acesso individual"]').forEach(dialog=>{if(dialog.open)dialog.close();dialog.remove()});
+   showLogin();
+   const detail=String(error?.code||error?.name||'erro');
+   document.querySelector('#loginError').textContent=stage==='profile'
+    ?'Seu login foi aceito, mas não foi possível carregar seu cadastro. Confira a conexão e tente novamente. ('+detail+')'
+    :'Seu login foi aceito, mas houve uma falha ao abrir a agenda. Toque em Entrar para tentar novamente. ('+detail+')';
+   return false;
+  }finally{if(authenticatedRoute===route)authenticatedRoute=null;}
+ })();
+ return route.promise;
 }
 
-onAuthStateChanged(auth,user=>{if(registrationInProgress)return;if(user)void routeAuthenticatedUser(user);else showLogin()});
+onAuthStateChanged(auth,user=>{if(registrationInProgress)return;if(user)void routeAuthenticatedUser(user);else{authenticatedWorkspaceUid=null;showLogin()}});
 
 function connectProcedures(){
  onSnapshot(query(collection(db,'procedimentos'),orderBy('name')),snapshot=>{
