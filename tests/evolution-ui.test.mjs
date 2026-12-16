@@ -16,7 +16,7 @@ assert.equal(d.querySelector('[data-region=front-joelho-e]').getAttribute('aria-
 click('Girar para costas');assert.equal(d.querySelector('image').getAttribute('x'),'-300');d.querySelector('[data-region=back-lombar]').dispatchEvent(new dom.window.MouseEvent('click',{bubbles:true}));
 field=d.querySelector('[name=regionDescription]');field.value='Dor lombar.';field.dispatchEvent(new dom.window.Event('input',{bubbles:true}));
 click('Voltar e salvar');await settle();assert.equal(saved.length,1);assert.equal(saved[0].kind,'body-map');assert.equal(saved[0].eva,null);assert.equal(saved[0].painDetails['front-joelho-e'],'Dor no joelho esquerdo.');assert.equal(saved[0].painDetails['back-lombar'],'Dor lombar.');assert.equal(d.querySelectorAll('.evolution-history-card').length,0,'Map-only save does not invent an evolution or EVA');
-click('Ampliar corpo');d.querySelector('[data-region=front-joelho-e]').dispatchEvent(new dom.window.MouseEvent('click',{bubbles:true}));assert.equal(d.querySelector('[name=regionDescription]').value,'Dor no joelho esquerdo.');
+click('Ampliar corpo');assert.equal(d.querySelector('[name=regionDescription]').value,'Dor no joelho esquerdo.');
 click('Voltar e salvar');await settle();
 click('Nova evolução');d.querySelector('[name=evolution]').value='Primeira evolução.';d.querySelector('[name=eva]').value='0';d.querySelector('[name=eva]').dispatchEvent(new dom.window.Event('change',{bubbles:true}));
 click('Voltar e salvar');await settle();assert.match(d.textContent,/EVA inicial: 0/);assert.match(d.textContent,/EVA atual: 0/);

@@ -117,7 +117,7 @@ export function createPainMap(root,selected,editable=true,onRegion=()=>{},option
     const overlay=document.createElementNS(ns,'g');overlay.setAttribute('clip-path','url(#'+clip.id+')');overlay.setAttribute('pointer-events','none');overlay.setAttribute('mask','url(#'+silhouette.id+')');overlay.classList.add('body-pain-overlay');const tinted=imageElement();tinted.setAttribute('filter','url(#'+filter.id+')');overlay.append(tinted);svg.append(overlay);
    }
    const hit=document.createElementNS(ns,'path');hit.setAttribute('d',path);hit.setAttribute('transform',transform);hit.dataset.region=id;hit.classList.add('region-hit');hit.style.setProperty('fill','transparent','important');hit.style.setProperty('stroke','none','important');hit.style.setProperty('pointer-events','all');hit.classList.toggle('selected',selected.has(id));hit.setAttribute('aria-label',label);hit.setAttribute('aria-pressed',String(selected.has(id)));hit.setAttribute('role',editable?'button':'img');const title=document.createElementNS(ns,'title');title.textContent=label;hit.append(title);
-   function choose(){if(dragged){dragged=false;return}if(!editable)return;const added=!selected.has(id);selected.add(id);render();onRegion(id,added)}
+   function choose(){if(dragged){dragged=false;return}if(!editable)return;const added=!selected.has(id);if(added)selected.add(id);else selected.delete(id);render();onRegion(id,added)}
    if(editable){hit.setAttribute('tabindex','0');hit.onclick=choose;hit.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();choose()}}}
    svg.append(hit);if(editable){const choice=button(label,choose);choice.setAttribute('aria-pressed',String(selected.has(id)));list.append(choice)}
   }
@@ -162,18 +162,18 @@ export async function openPatientEvolution(appointment,services){
  }
  function discardButton(){return button('Descartar alterações',()=>{if(services.confirm('Descartar as alterações ainda não salvas?')){dirty=false;persistEditor=null;overview()}})}
  function bodyEditor(){
-  content.replaceChildren();dirty=false;const original=currentMap(),selected=new Set(normalizedPainRegions(original.painRegions)),descriptions={...painDetailsOf(original)};let active=null;
+  content.replaceChildren();dirty=false;const original=currentMap(),selected=new Set(normalizedPainRegions(original.painRegions)),descriptions={...painDetailsOf(original)};let active=selected.values().next().value||null;
   content.append(button('Voltar e salvar',()=>leave(overview)),node('h3','Locais de dor'),node('p','Gire pela seta abaixo dos pés, pelas bordas laterais ou deslizando o corpo. Frente e costas têm marcações independentes. Toque em uma região para marcá-la e descrever a dor.'));
   const mapHost=node('div'),details=node('section',undefined,'body-region-editor'),error=node('p');error.setAttribute('role','status');error.setAttribute('aria-live','polite');
-  const map=createPainMap(mapHost,selected,true,(id,added)=>{if(added)dirty=true;active=id;renderRegion()});
+  const map=createPainMap(mapHost,selected,true,(id,added)=>{dirty=true;active=added?id:(active===id?null:active);error.textContent='';renderRegion()});
   function renderRegion(){
    details.replaceChildren();if(!active){details.append(node('p','Selecione uma região do corpo.'));return}
-   const region=painRegions.find(item=>item[0]===active),label=node('label','Descrever a dor — '+region[1]),input=node('textarea');input.rows=4;input.maxLength=2000;input.name='regionDescription';input.dataset.region=active;input.value=descriptions[active]||'';input.oninput=()=>{descriptions[active]=input.value;dirty=true};label.append(input);details.append(label);
+   const region=painRegions.find(item=>item[0]===active),label=node('label','Descrever a dor — '+region[1]),input=node('textarea');input.rows=4;input.maxLength=2000;input.name='regionDescription';input.required=true;input.dataset.region=active;input.value=descriptions[active]||'';input.oninput=()=>{descriptions[active]=input.value;dirty=true};label.append(input);details.append(label);
    const remove=button('Remover marcação desta região',()=>{selected.delete(active);delete descriptions[active];active=null;dirty=true;map.refresh();renderRegion()});details.append(remove);
   }
   renderRegion();content.append(mapHost,details,error,button('Fechar e salvar',()=>leave(overview),true),discardButton());
   persistEditor=async()=>{
-   if(!dirty)return true;const painDetails={};for(const id of selected){const value=String(descriptions[id]||'').trim();if(value)painDetails[id]=value}
+   if(!dirty)return true;const missing=[...selected].filter(id=>!String(descriptions[id]||'').trim());if(missing.length){active=missing[0];renderRegion();error.textContent='Descreva o quadro clínico de cada região marcada. Falta: '+missing.map(id=>painRegions.find(region=>region[0]===id)?.[1]||id).join('; ')+'.';details.querySelector('textarea')?.focus();return false}const painDetails={};for(const id of selected){const value=String(descriptions[id]||'').trim();if(value)painDetails[id]=value}
    const ownOriginal=original.kind==='body-map'&&writable(original)?original:null;
    return Boolean(await saveData({...baseData(ownOriginal,'body-map'),text:'',eva:null,painRegions:[...selected],painDetails,painNotes:original.painNotes||''},error));
   };
