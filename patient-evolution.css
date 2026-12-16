@@ -34,3 +34,8 @@
 .body-turn-edge{position:absolute;top:0;bottom:58px;width:25px;padding:0;border:0;background:transparent;color:#d8f1ff80;font-size:32px;cursor:pointer;z-index:1}.body-turn-left{left:0}.body-turn-right{right:0}
 .body-turn-edge:focus-visible,.body-rotate-button:focus-visible{outline:2px solid #a9e4ff;outline-offset:-3px;border-radius:8px}.body-model-stage .body-pain-overlay{pointer-events:none}
 
+
+.body-region-search-label{display:grid;gap:6px;margin:10px 0;font-size:13px}.body-region-search{box-sizing:border-box;width:100%;min-height:40px;padding:9px 11px;border:1px solid #a8becb;border-radius:8px;font:inherit;color:#233d4a;background:#fff}
+.body-region-list .compact-region-list{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow-y:auto;overscroll-behavior:contain;width:100%;margin-top:8px}
+.body-region-list .compact-region-list button{display:block;flex:none;min-height:38px;padding:8px 10px;text-align:left;font-size:13px;line-height:1.35;border-radius:6px;white-space:normal}
+.body-region-list .compact-region-list p{padding:8px;margin:0;font-size:13px}

@@ -100,7 +100,18 @@ export function createPainMap(root,selected,editable=true,onRegion=()=>{},option
  const edgeLeft=button('‹',()=>setView(view==='front'?'back':'front')),edgeRight=button('›',()=>setView(view==='front'?'back':'front'));edgeLeft.className='body-turn-edge body-turn-left';edgeRight.className='body-turn-edge body-turn-right';
  edgeLeft.setAttribute('aria-label','Girar corpo pela lateral esquerda');edgeRight.setAttribute('aria-label','Girar corpo pela lateral direita');
  stage.append(svg,edgeLeft,edgeRight,turn);
- const choices=node('details',undefined,'body-region-list');choices.append(node('summary','Selecionar região pelo nome'));const list=node('div',undefined,'evolution-region-options');choices.append(list);
+ const choices=node('details',undefined,'body-region-list');choices.append(node('summary','Pesquisar região pelo nome'));
+ const searchLabel=node('label','Pesquisar região','body-region-search-label'),search=node('input');search.type='search';search.className='body-region-search';search.placeholder='Ex.: joelho esquerdo, mão, lombar';search.setAttribute('aria-label','Pesquisar região do corpo');search.autocomplete='off';searchLabel.append(search);
+ const count=node('small');count.setAttribute('aria-live','polite');const list=node('div',undefined,'evolution-region-options compact-region-list');choices.append(searchLabel,count,list);
+ const normalize=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
+ function chooseRegion(id){if(dragged){dragged=false;return}if(!editable)return;const added=!selected.has(id);if(added)selected.add(id);else selected.delete(id);const face=painRegions.find(region=>region[0]===id)[3];if(face!==view)setView(face);else render();onRegion(id,added)}
+ function renderRegionList(){
+  list.replaceChildren();const terms=normalize(search.value).trim().split(/\s+/).filter(Boolean),matches=painRegions.filter(([,label])=>terms.every(term=>normalize(label).includes(term)));
+  count.textContent=matches.length+' região(ões)';
+  if(!matches.length){list.append(node('p','Nenhuma região encontrada.'));return}
+  for(const [id,label] of matches){const choice=button((selected.has(id)?'✓ ':'')+label,()=>chooseRegion(id));choice.setAttribute('aria-pressed',String(selected.has(id)));choice.dataset.choiceRegion=id;list.append(choice)}
+ }
+ search.addEventListener('input',renderRegionList);
  function setView(next){if(next===view)return;view=next;render();svg.animate?.([{transform:'scaleX(1)'},{transform:'scaleX(0.04)',offset:0.5},{transform:'scaleX(1)'}],{duration:260,easing:'ease-in-out'})}
  svg.addEventListener('pointerdown',event=>{startX=event.clientX;dragged=false});svg.addEventListener('pointerup',event=>{if(startX!==null&&Math.abs(event.clientX-startX)>35){dragged=true;setView(view==='front'?'back':'front')}startX=null});svg.addEventListener('pointercancel',()=>{startX=null});
  function imageElement(){const image=document.createElementNS(ns,'image');image.setAttribute('href','assets/body-atlas.png');image.setAttribute('x',view==='front'?'0':'-300');image.setAttribute('y','0');image.setAttribute('width','600');image.setAttribute('height','520');image.setAttribute('preserveAspectRatio','none');image.setAttribute('pointer-events','none');return image}
@@ -114,10 +125,11 @@ export function createPainMap(root,selected,editable=true,onRegion=()=>{},option
     const overlay=document.createElementNS(ns,'g');overlay.setAttribute('clip-path','url(#'+clip.id+')');overlay.setAttribute('pointer-events','none');overlay.setAttribute('mask','url(#'+silhouette.id+')');overlay.classList.add('body-pain-overlay');const tinted=imageElement();if(isTorso)tinted.setAttribute('clip-path','url(#'+torsoClip.id+')');tinted.setAttribute('filter','url(#'+filter.id+')');overlay.append(tinted);svg.append(overlay);
    }
    const hit=document.createElementNS(ns,'path');hit.setAttribute('d',path);hit.setAttribute('transform',transform);hit.dataset.region=id;if(isTorso)hit.setAttribute('clip-path','url(#'+torsoClip.id+')');hit.classList.add('region-hit');hit.style.setProperty('fill','transparent','important');hit.style.setProperty('stroke','none','important');hit.style.setProperty('pointer-events','all');hit.classList.toggle('selected',selected.has(id));hit.setAttribute('aria-label',label);hit.setAttribute('aria-pressed',String(selected.has(id)));hit.setAttribute('role',editable?'button':'img');const title=document.createElementNS(ns,'title');title.textContent=label;hit.append(title);
-   function choose(){if(dragged){dragged=false;return}if(!editable)return;const added=!selected.has(id);if(added)selected.add(id);else selected.delete(id);render();onRegion(id,added)}
+   function choose(){chooseRegion(id)}
    if(editable){hit.setAttribute('tabindex','0');hit.onclick=choose;hit.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();choose()}}}
-   svg.append(hit);if(editable){const choice=button(label,choose);choice.setAttribute('aria-pressed',String(selected.has(id)));list.append(choice)}
+   svg.append(hit);
   }
+  if(editable)renderRegionList();
  }
  wrapper.append(caption,stage);if(editable)wrapper.append(choices);root.append(wrapper);wrapper.refresh=render;render();return wrapper;
 }

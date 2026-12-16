@@ -1,0 +1,9 @@
+import {JSDOM} from 'jsdom';import assert from 'node:assert/strict';
+const dom=new JSDOM('<main></main>');globalThis.document=dom.window.document;
+const {createPainMap}=await import('../patient-evolution.js');const root=document.querySelector('main'),selected=new Set(),events=[];createPainMap(root,selected,true,(id,added)=>events.push([id,added]));
+const input=root.querySelector('input[type=search]'),list=root.querySelector('.compact-region-list');
+function search(value){input.value=value;input.dispatchEvent(new dom.window.Event('input',{bubbles:true}))}
+assert.equal(list.querySelectorAll('button').length,45);search('JOELHO esquerdo costas');assert.equal(list.querySelectorAll('button').length,1);list.querySelector('button').click();assert.equal(root.querySelector('.body-model-stage').dataset.face,'back');assert.ok(selected.has('back-joelho-e'));assert.equal(input.value,'JOELHO esquerdo costas','Search survives selection');assert.equal(list.querySelector('button').getAttribute('aria-pressed'),'true');list.querySelector('button').click();assert.ok(!selected.has('back-joelho-e'));
+search('mao direita frente');assert.equal(list.querySelectorAll('button').length,1);list.querySelector('button').click();assert.ok(selected.has('front-mao-d'));assert.equal(root.querySelector('.body-model-stage').dataset.face,'front');
+search('pescoco');assert.equal(list.querySelectorAll('button').length,2);search('xyz-impossivel');assert.equal(list.querySelectorAll('button').length,0);assert.match(list.textContent,/Nenhuma região/);search('');assert.equal(list.querySelectorAll('button').length,45);
+assert.deepEqual(events,[['back-joelho-e',true],['back-joelho-e',false],['front-mao-d',true]]);console.log('Region search passed: compact 45-region list, accent/case insensitive multiword search, empty result, preserved query, toggle and automatic face selection.');
