@@ -1686,7 +1686,7 @@ async function openIndividualAccess(user,profile){
  function button(text,action){const control=document.createElement('button');control.type='button';control.className='secondary';control.textContent=text;control.onclick=action;controls.append(control);return control}
  function changeDay(delta){const selected=date.value?new Date(date.value+'T12:00:00'):new Date();selected.setDate(selected.getDate()+delta);date.value=dateKey(selected);renderDay()}
  button('Anterior',()=>changeDay(-1));button('Hoje',()=>{date.value=todayKey();renderDay()});button('Próximo',()=>changeDay(1));
- button('Ver agenda',()=>{renderDay();agendaOut.scrollIntoView?.({block:'nearest',behavior:'smooth'})});
+ const viewAgendaButton=button('Ver agenda',()=>{renderDay();agendaOut.scrollIntoView?.({block:'nearest',behavior:'smooth'})});
  function connect(){
   stops.forEach(stop=>stop());stops=[];
   if(demoSession){
@@ -1708,16 +1708,27 @@ async function openIndividualAccess(user,profile){
   }
  }
 
- button('Atualizar',connect);
+ const refreshAgendaButton=button('Atualizar',connect);
+ let demoOptionsDialog=null;
  if(demoSession){
-  const banner=document.createElement('p');banner.className='individual-demo-banner';banner.textContent='DEMONSTRAÇÃO — dados fictícios. As alterações ficam somente neste navegador.';
+  const banner=document.createElement('button');banner.type='button';banner.className='individual-demo-banner individual-demo-menu';banner.textContent='DEMONSTRAÇÃO — dados fictícios. As alterações ficam somente neste navegador. ▾';banner.setAttribute('aria-haspopup','dialog');banner.setAttribute('aria-expanded','false');
   out.insertBefore(banner,controls);
-  button('Reiniciar demonstração',()=>{if(confirm('Recriar os exemplos fictícios desta demonstração?'))demoSession.reset()});
-  button('Limpar demonstração',()=>{if(confirm('Limpar somente os dados fictícios desta demonstração?'))demoSession.clear()});
+  const resetDemoButton=button('Reiniciar demonstração',()=>{if(confirm('Recriar os exemplos fictícios desta demonstração?'))demoSession.reset()});
+  const clearDemoButton=button('Limpar demonstração',()=>{if(confirm('Limpar somente os dados fictícios desta demonstração?'))demoSession.clear()});
+  const demoActions=[viewAgendaButton,refreshAgendaButton,resetDemoButton,clearDemoButton];demoActions.forEach(control=>control.remove());
+  banner.onclick=()=>{
+   if(demoOptionsDialog?.open)return;
+   const dialog=document.createElement('dialog');demoOptionsDialog=dialog;dialog.className='individual-welcome individual-demo-options';dialog.setAttribute('aria-label','Opções de demonstração');
+   const heading=document.createElement('h2');heading.textContent='Opções de demonstração';
+   const note=document.createElement('p');note.textContent='Estas ações afetam somente os dados fictícios deste navegador.';
+   const actions=document.createElement('div');actions.className='individual-demo-actions';actions.append(...demoActions);
+   const close=document.createElement('button');close.type='button';close.className='secondary';close.textContent='Fechar';close.onclick=()=>dialog.close();
+   dialog.append(heading,note,actions,close);document.body.append(dialog);dialog.addEventListener('close',()=>{banner.setAttribute('aria-expanded','false');dialog.remove();demoOptionsDialog=null;banner.focus()},{once:true});banner.setAttribute('aria-expanded','true');dialog.showModal();
+  };
  }
  date.addEventListener('change',renderDay);date.addEventListener('input',renderDay);
  panel.addEventListener('close',()=>{panel.remove();out.scrollIntoView?.({block:'start'})},{once:true});
- const stopAuth=onAuthStateChanged(auth,current=>{if(current?.uid===user.uid)return;stops.forEach(stop=>stop());if(demoSession&&individualDemoSession===demoSession)individualDemoSession=null;stopAuth();panel.remove();out.remove();reportOut.remove();document.body.classList.remove('individual-session')});
+ const stopAuth=onAuthStateChanged(auth,current=>{if(current?.uid===user.uid)return;stops.forEach(stop=>stop());if(demoSession&&individualDemoSession===demoSession)individualDemoSession=null;demoOptionsDialog?.close();demoOptionsDialog?.remove();stopAuth();panel.remove();out.remove();reportOut.remove();document.body.classList.remove('individual-session')});
  connect();
 
 }

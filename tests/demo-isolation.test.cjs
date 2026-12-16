@@ -16,6 +16,15 @@ vm.runInContext(source.slice(source.indexOf('let individualDemoSession=null'),so
  assert.equal(databaseCalls,0);
  assert.ok(session.appointments.every(item=>item.demo===true&&item.professional==='Dr.Teste'));
  assert.equal(document.querySelectorAll('.individual-demo-banner').length,1);
+ const dayControls=document.querySelector('.individual-day-controls');
+ assert.deepEqual([...dayControls.querySelectorAll('button')].map(button=>button.textContent),['Anterior','Hoje','Próximo'],'Only everyday navigation should be visible on the demo agenda');
+ const demoBanner=document.querySelector('button.individual-demo-menu');assert.ok(demoBanner);assert.equal(demoBanner.getAttribute('aria-haspopup'),'dialog');
+ demoBanner.click();let options=document.querySelector('dialog.individual-demo-options');assert.ok(options.open);
+ assert.deepEqual([...options.querySelectorAll('.individual-demo-actions button')].map(button=>button.textContent),['Ver agenda','Atualizar','Reiniciar demonstração','Limpar demonstração']);
+ assert.equal(demoBanner.getAttribute('aria-expanded'),'true');
+ [...options.querySelectorAll('button')].find(button=>button.textContent==='Fechar').click();assert.equal(document.querySelector('dialog.individual-demo-options'),null);assert.equal(demoBanner.getAttribute('aria-expanded'),'false');
+ demoBanner.click();options=document.querySelector('dialog.individual-demo-options');assert.equal(options.querySelectorAll('.individual-demo-actions button').length,4,'Controls remain available when reopening');[...options.querySelectorAll('button')].find(button=>button.textContent==='Limpar demonstração').click();assert.equal(session.appointments.length,0);[...options.querySelectorAll('button')].find(button=>button.textContent==='Reiniciar demonstração').click();assert.ok(session.appointments.length>0);assert.equal(session.reports.length,8);[...options.querySelectorAll('button')].find(button=>button.textContent==='Atualizar').click();assert.equal(databaseCalls,0);options.close();
+
  const report=session.reports.find(item=>item.status==='aguardando');
  context.updateIndividualDemoReport(report.id,{status:'confeccao',updatedAt:{}});
  assert.equal(report.status,'confeccao');
