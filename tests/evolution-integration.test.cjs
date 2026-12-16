@@ -12,5 +12,9 @@ vm.runInContext(source.slice(source.indexOf('function canOpenPatientEvolution'),
  assert.equal(ctx.createIndividualDemoSession({uid},profile,'2026-12-16').evolutions.length,1,'Reopen preserves demo evolutions');
  session.clear();assert.equal(session.evolutions.length,0);assert.equal(session.appointments.length,0);session.reset();assert.equal(session.evolutions.length,0);assert.equal(writes,0);
  ctx.auth.currentUser=null;await assert.rejects(services.save(data));assert.equal(writes,0);
+ ctx.auth.currentUser={uid};ctx.role='medico';ctx.currentIndividualProfile=null;ctx.individualDemoSession=null;ctx.db={};let stored;
+ ctx.collection=(...parts)=>parts.slice(1).join('/');ctx.serverTimestamp=()=>({server:true});ctx.addDoc=async(ref,payload)=>{stored={ref,payload};return{id:'real-evolution-test'}};
+ const real={...a,demo:false};await ctx.showPatientEvolution(real);await services.save({...data,painDetails:{'joelho-e':'Dor localizada'},kind:'evolution'});
+ assert.equal(stored.ref,'evolucoesPacientes/'+data.patientKey+'/registros');assert.equal(typeof stored.payload.painDetails,'string');assert.equal(JSON.parse(stored.payload.painDetails)['joelho-e'],'Dor localizada');assert.equal(stored.payload.authorUid,uid);assert.equal(stored.payload.demo,undefined);
  console.log('Evolution integration passed: professional scope, demo local save/reload/clear/reset, stale session and zero production calls.');
 })().catch(error=>{console.error(error);process.exitCode=1});

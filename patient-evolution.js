@@ -1,6 +1,6 @@
 // Ficha de evolução: interface independente; persistência fornecida pela aplicação.
 export const painRegions=[
- ['cabeca','Cabeça','M91 17 Q120 0 149 17 L146 67 Q120 89 94 67 Z','both'],
+ ['cabeca','Cabeça','M93 5 Q120 0 147 5 L148 67 Q120 89 92 67 Z','both'],
  ['pescoco','Pescoço','M105 77 L135 77 L140 99 L100 99 Z','both'],
  ['ombro-d','Ombro direito','M99 96 L75 99 L55 121 L61 147 L89 133 Z','both'],
  ['ombro-e','Ombro esquerdo','M141 96 L165 99 L185 121 L179 147 L151 133 Z','both'],
@@ -27,8 +27,8 @@ export const painRegions=[
  ['perna-e','Perna esquerda','M162 402 L131 402 L138 468 L157 468 Z','front'],
  ['panturrilha-d','Panturrilha direita','M78 402 L109 402 L102 468 L83 468 Z','back'],
  ['panturrilha-e','Panturrilha esquerda','M162 402 L131 402 L138 468 L157 468 Z','back'],
- ['pe-d','Tornozelo / pé direito','M83 474 L102 474 L105 500 L70 500 L70 488 Z','both'],
- ['pe-e','Tornozelo / pé esquerdo','M157 474 L138 474 L135 500 L170 500 L170 488 Z','both']
+ ['pe-d','Tornozelo / pé direito','M83 474 L102 474 L105 519 L70 519 L70 488 Z','both'],
+ ['pe-e','Tornozelo / pé esquerdo','M157 474 L138 474 L135 519 L170 519 L170 488 Z','both']
 ];
 export function evolutionPatientKey(appointment){
  if(appointment.patientId&&!String(appointment.patientId).includes('/'))return 'id:'+appointment.patientId;
@@ -36,89 +36,120 @@ export function evolutionPatientKey(appointment){
  return '';
 }
 let activeEvolutionDialog=null;
+let mapSequence=0;
 function node(tag,text,className){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(className)el.className=className;return el}
 function button(text,handler,primary=false){const el=node('button',text,primary?'primary':'secondary');el.type='button';el.onclick=handler;return el}
 function brDate(value){return String(value||'').slice(0,10).split('-').reverse().join('/')}
-export function createPainMap(root,selected,editable=true,onChange=()=>{}){
- let view='front';const wrapper=node('div',undefined,'evolution-body-map');
- const caption=node('p'),turn=button('Ver costas',()=>{view=view==='front'?'back':'front';render()});
- const figure=document.createElementNS('http://www.w3.org/2000/svg','svg');figure.setAttribute('viewBox','0 0 240 520');figure.setAttribute('aria-label','Mapa corporal esquemático');figure.setAttribute('role','group');
- const choices=node('div',undefined,'evolution-region-options');
- function toggle(id){if(!editable)return;selected.has(id)?selected.delete(id):selected.add(id);render();onChange()}
+export function painDetailsOf(entry){
+ let data=entry?.painDetails||{};if(typeof data==='string'){try{data=JSON.parse(data)}catch{return {}}}
+ if(!data||typeof data!=='object'||Array.isArray(data))return {};
+ const allowed=new Set(painRegions.map(region=>region[0]));return Object.fromEntries(Object.entries(data).filter(([id,text])=>allowed.has(id)&&typeof text==='string'&&text.length<=2000));
+}
+function savedTime(entry){return entry.createdAt?.toDate?.().getTime()||Date.parse(entry.createdAt)||0}
+export function latestEvolutionVersions(entries){
+ const byId=new Map(entries.map(e=>[e.id,e])),groups=new Map();
+ function root(e){let item=e;const seen=new Set();while(item.correctionOf&&byId.has(item.correctionOf)&&!seen.has(item.id)){seen.add(item.id);item=byId.get(item.correctionOf)}return item.correctionOf||item.id}
+ for(const entry of entries){if(entry.kind==='body-map')continue;const key=root(entry),existing=groups.get(key);if(!existing||savedTime(entry)>=savedTime(existing))groups.set(key,entry)}
+ return [...groups.values()];
+}
+export function createPainMap(root,selected,editable=true,onRegion=()=>{},options={}){
+ let view=options.view||'front',startX=null,dragged=false;const instance='body-map-'+(++mapSequence),ns='http://www.w3.org/2000/svg';
+ const wrapper=node('div',undefined,'evolution-body-map'),caption=node('p');
+ const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 300 520');svg.classList.add('evolution-body-figure');svg.setAttribute('aria-label','Modelo corporal, frente e costas');svg.setAttribute('role','group');
+ const turn=button('Girar para costas ⟳',()=>setView(view==='front'?'back':'front'));turn.classList.add('body-rotate-button');
+ const sliderLabel=node('label','Frente ↔ Costas','body-rotation-control'),slider=node('input');slider.type='range';slider.min='0';slider.max='1';slider.step='1';slider.value=view==='front'?'0':'1';slider.setAttribute('aria-label','Rotacionar modelo');slider.oninput=()=>setView(slider.value==='0'?'front':'back');sliderLabel.append(slider);
+ const choices=node('details',undefined,'body-region-list');choices.append(node('summary','Selecionar região pelo nome'));const list=node('div',undefined,'evolution-region-options');choices.append(list);
+ function setView(next){if(next===view)return;view=next;render();svg.animate?.([{transform:'scaleX(1)'},{transform:'scaleX(0.04)',offset:0.5},{transform:'scaleX(1)'}],{duration:260,easing:'ease-in-out'})}
+ svg.addEventListener('pointerdown',event=>{startX=event.clientX;dragged=false});svg.addEventListener('pointerup',event=>{if(startX!==null&&Math.abs(event.clientX-startX)>35){dragged=true;setView(view==='front'?'back':'front')}startX=null});svg.addEventListener('pointercancel',()=>{startX=null});
+ function imageElement(){const image=document.createElementNS(ns,'image');image.setAttribute('href','assets/body-atlas.png');image.setAttribute('x',view==='front'?'0':'-300');image.setAttribute('y','0');image.setAttribute('width','600');image.setAttribute('height','520');image.setAttribute('preserveAspectRatio','none');image.setAttribute('pointer-events','none');return image}
  function render(){
-  caption.textContent=(view==='front'?'Frente':'Costas')+' — direita e esquerda do paciente';turn.textContent=view==='front'?'Ver costas':'Ver frente';figure.replaceChildren();choices.replaceChildren();
+  caption.textContent=(view==='front'?'Frente':'Costas')+' — direita e esquerda do paciente';turn.textContent=view==='front'?'Girar para costas ⟳':'Girar para frente ⟲';slider.value=view==='front'?'0':'1';svg.replaceChildren();list.replaceChildren();
+  const defs=document.createElementNS(ns,'defs'),filter=document.createElementNS(ns,'filter');filter.id=instance+'-blue';const matrix=document.createElementNS(ns,'feColorMatrix');matrix.setAttribute('type','matrix');matrix.setAttribute('values','0.08 0.12 0.06 0 0.05  0.18 0.35 0.16 0 0.27  0.22 0.42 0.2 0 0.4  0 0 0 1 0');filter.append(matrix);defs.append(filter);svg.append(defs,imageElement());
   for(const [id,label,path,side] of painRegions){
-   if(side!=='both'&&side!==view)continue;
-   const region=document.createElementNS('http://www.w3.org/2000/svg','path');
-   // A visão posterior espelha as laterais anatômicas.
-   region.setAttribute('d',path);if(view==='back')region.setAttribute('transform','translate(240 0) scale(-1 1)');region.dataset.region=id;
-   region.classList.toggle('selected',selected.has(id));region.setAttribute('aria-label',label);region.setAttribute('aria-pressed',String(selected.has(id)));region.setAttribute('role',editable?'button':'img');
-   const title=document.createElementNS('http://www.w3.org/2000/svg','title');title.textContent=label;region.append(title);
-   if(editable){region.setAttribute('tabindex','0');region.onclick=()=>toggle(id);region.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();toggle(id)}}}
-   figure.append(region);
-   const labelEl=node('label'),input=document.createElement('input');input.type='checkbox';input.checked=selected.has(id);input.disabled=!editable;input.onchange=()=>toggle(id);labelEl.append(input,node('span',label));choices.append(labelEl);
+   if(side!=='both'&&side!==view)continue;const transform=view==='back'?'translate(300 0) scale(-1.25 1)':'scale(1.25 1)';
+   if(selected.has(id)){
+    const clip=document.createElementNS(ns,'clipPath');clip.id=instance+'-'+id;const shape=document.createElementNS(ns,'path');shape.setAttribute('d',path);shape.setAttribute('transform',transform);clip.append(shape);defs.append(clip);
+    const overlay=document.createElementNS(ns,'g');overlay.setAttribute('clip-path','url(#'+clip.id+')');overlay.setAttribute('pointer-events','none');const tinted=imageElement();tinted.setAttribute('filter','url(#'+filter.id+')');overlay.append(tinted);svg.append(overlay);
+   }
+   const hit=document.createElementNS(ns,'path');hit.setAttribute('d',path);hit.setAttribute('transform',transform);hit.dataset.region=id;hit.classList.add('region-hit');hit.classList.toggle('selected',selected.has(id));hit.setAttribute('aria-label',label);hit.setAttribute('aria-pressed',String(selected.has(id)));hit.setAttribute('role',editable?'button':'img');const title=document.createElementNS(ns,'title');title.textContent=label;hit.append(title);
+   function choose(){if(dragged){dragged=false;return}if(!editable)return;const added=!selected.has(id);selected.add(id);render();onRegion(id,added)}
+   if(editable){hit.setAttribute('tabindex','0');hit.onclick=choose;hit.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();choose()}}}
+   svg.append(hit);if(editable){const choice=button(label,choose);choice.setAttribute('aria-pressed',String(selected.has(id)));list.append(choice)}
   }
  }
- wrapper.append(caption,figure,turn,choices);root.append(wrapper);render();return wrapper;
+ wrapper.append(caption,svg,turn,sliderLabel);if(editable)wrapper.append(choices);root.append(wrapper);wrapper.refresh=render;render();return wrapper;
 }
 export async function openPatientEvolution(appointment,services){
  if(activeEvolutionDialog?.open)return activeEvolutionDialog;
  if(!appointment?.patient||appointment.locked||appointment.cancelled)return;
- const key=evolutionPatientKey(appointment);
- if(!key){services.toast('Vincule o paciente a um cadastro com código antes de abrir a evolução.');return}
+ const key=evolutionPatientKey(appointment);if(!key){services.toast('Vincule o paciente a um cadastro com código antes de abrir a evolução.');return}
  const dialog=node('dialog',undefined,'patient-evolution-dialog');dialog.setAttribute('aria-label','Ficha de evolução do paciente');
- const header=node('header',undefined,'evolution-header'),heading=node('h2','Ficha de evolução'),close=button('Fechar',()=>dialog.close());header.append(heading,close);
+ const header=node('header',undefined,'evolution-header'),heading=node('h2','Ficha de evolução'),close=button('Fechar',()=>leave(()=>dialog.close()));header.append(heading,close);
  const content=node('div',undefined,'evolution-content');dialog.append(header,content);document.body.append(dialog);dialog.showModal();activeEvolutionDialog=dialog;
- let entries=[],draftDirty=false,saving=false,closed=false;
- dialog.addEventListener('close',()=>{closed=true;if(activeEvolutionDialog===dialog)activeEvolutionDialog=null;dialog.remove()},{once:true});
- function closeSafe(event){if(saving){event?.preventDefault();return}if(draftDirty&&!services.confirm('Descartar a evolução ainda não salva?')){event?.preventDefault();return}dialog.close()}
- close.onclick=()=>closeSafe();dialog.addEventListener('cancel',event=>{event.preventDefault();closeSafe()});
- const sorted=()=>[...entries].sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.createdAt?.toDate?.().toISOString()||b.createdAt||'').localeCompare(String(a.createdAt?.toDate?.().toISOString()||a.createdAt||''))||String(b.id).localeCompare(String(a.id)));
+ let entries=[],dirty=false,busy=false,closed=false,persistEditor=null;
+ const beforeUnload=event=>{if(dirty||busy){event.preventDefault();event.returnValue=''}};window.addEventListener('beforeunload',beforeUnload);
+ dialog.addEventListener('close',()=>{closed=true;window.removeEventListener('beforeunload',beforeUnload);if(activeEvolutionDialog===dialog)activeEvolutionDialog=null;dialog.remove()},{once:true});
+ dialog.addEventListener('cancel',event=>{event.preventDefault();leave(()=>dialog.close())});
+ async function leave(destination){if(busy)return;if(persistEditor&&await persistEditor()===false)return;persistEditor=null;dirty=false;destination()}
+ function newest(list){return [...list].sort((a,b)=>savedTime(b)-savedTime(a)||String(b.id).localeCompare(String(a.id)))}
+ function currentMap(){return newest(entries)[0]||{painRegions:[],painDetails:{},painNotes:''}}
+ function versions(){return latestEvolutionVersions(entries).sort((a,b)=>String(b.date).localeCompare(String(a.date))||savedTime(b)-savedTime(a))}
+ function rootId(entry){if(!entry)return '';const seen=new Set();let item=entry;while(item.correctionOf&&!seen.has(item.id)){seen.add(item.id);const parent=entries.find(e=>e.id===item.correctionOf);if(!parent)return item.correctionOf;item=parent}return item.id}
+ function writable(entry){return entry.authorUid===services.uid}
+ function baseData(original,kind){const record=original||appointment;return {appointmentId:original?.appointmentId||appointment.id,patientKey:original?.patientKey||key,patientName:original?.patientName||appointment.patient,patientCode:String(original?.patientCode??appointment.code??''),professional:record.professional,date:record.date,kind,correctionOf:original?rootId(original):''}}
+ async function saveData(data,error){
+  busy=true;close.disabled=true;const controls=[...content.querySelectorAll('button,input,textarea,select')].map(el=>[el,el.disabled]);controls.forEach(([el])=>{el.disabled=true});error.textContent='Salvando…';
+  try{const saved=await services.save(data);entries.push(saved);dirty=false;error.textContent='Salvo';return saved}
+  catch(err){error.textContent=err?.code==='permission-denied'?'Não foi possível salvar: confira seu vínculo e as regras do Firebase. Seu texto foi mantido.':'Não foi possível salvar. Seu texto foi mantido; tente novamente.';return null}
+  finally{busy=false;close.disabled=false;controls.forEach(([el,disabled])=>{el.disabled=disabled})}
+ }
  function overview(){
-  draftDirty=false;content.replaceChildren();const summary=node('section',undefined,'evolution-patient-summary');
-  summary.append(node('span','Código: '+(appointment.code||'—'),'evolution-code'),node('h3',appointment.patient));
-  const history=sorted(),chronological=[...history].reverse();
-  summary.append(node('p','EVA inicial: '+(chronological[0]?.eva??'—')+' / 10'),node('p','EVA atual: '+(history[0]?.eva??'—')+' / 10'));
+  persistEditor=null;dirty=false;content.replaceChildren();const history=versions(),byUpdate=newest(history),originals=entries.filter(e=>e.kind!=='body-map'&&!e.correctionOf).sort((a,b)=>String(a.date).localeCompare(String(b.date))||savedTime(a)-savedTime(b));
+  const layout=node('div',undefined,'evolution-overview'),summary=node('section',undefined,'evolution-patient-summary');summary.append(node('span','Código: '+(appointment.code||'—'),'evolution-code'),node('h3',appointment.patient),node('p','EVA inicial: '+(originals[0]?.eva??'—')+' / 10'),node('p','EVA atual: '+(byUpdate[0]?.eva??'—')+' / 10'));
+  if(byUpdate[0])summary.append(node('small','Última atualização: '+new Date(savedTime(byUpdate[0])).toLocaleString('pt-BR')));
   if(services.demo)summary.append(node('p','DEMONSTRAÇÃO — DADOS FICTÍCIOS','individual-demo-banner'));
-  summary.append(node('p','Histórico das agendas autorizadas. EVA: 0 = sem dor; 10 = dor máxima.'));
-  const overviewLayout=node('div',undefined,'evolution-overview'),thumbnail=node('div');
-  const miniMap=createPainMap(thumbnail,new Set(history[0]?.painRegions||[]),false);
-  const mapButton=button('Mapa corporal',()=>{body.open=true;body.scrollIntoView?.({block:'start',behavior:'smooth'})});mapButton.className='evolution-map-preview';mapButton.append(miniMap.querySelector('svg'));overviewLayout.append(summary,mapButton);content.append(overviewLayout);
-  const body=node('details',undefined,'evolution-map-details');body.append(node('summary','Ver mapa corporal e locais de dor'));createPainMap(body,new Set(history[0]?.painRegions||[]),false);if(history[0]?.painNotes)body.append(node('p',history[0].painNotes));content.append(body);
-  content.append(button('Nova evolução — '+brDate(appointment.date),()=>editor(),true));
+  const thumb=node('div'),map=createPainMap(thumb,new Set(currentMap().painRegions||[]),false),mapButton=button('Ampliar corpo',()=>bodyEditor());mapButton.className='evolution-map-preview';mapButton.append(map.querySelector('svg'));layout.append(summary,mapButton);content.append(layout);
+  content.append(button('Nova evolução — '+brDate(appointment.date),()=>evolutionEditor(),true));
   if(services.appointmentActions)content.append(button('Ações do agendamento (demonstração)',()=>{dialog.close();services.appointmentActions()}));
   const list=node('section',undefined,'evolution-history');list.append(node('h3','Evoluções do paciente'));
   if(!history.length)list.append(node('p','Nenhuma evolução registrada.'));
-  for(const entry of history){const card=button('Evolução do dia '+brDate(entry.date)+' • EVA '+entry.eva+' / 10',()=>viewEntry(entry));card.className='evolution-history-card';card.append(node('small',(entry.authorName||entry.professional)+' • '+entry.professional+(entry.correctionOf?' • Complemento / correção':'')));list.append(card)}
-  content.append(list);
+  for(const entry of history){const card=button('Evolução do dia '+brDate(entry.date)+' • EVA '+entry.eva+' / 10',()=>evolutionEditor(entry));card.className='evolution-history-card';card.append(node('small',(entry.authorName||entry.professional)+' • '+entry.professional));list.append(card)}content.append(list);
  }
- function viewEntry(entry){
-  content.replaceChildren();content.append(button('Voltar ao histórico',overview),node('h3','Evolução do dia '+brDate(entry.date)),node('p',(entry.authorName||entry.professional)+' • '+entry.professional));
-  if(entry.correctionOf)content.append(node('p','Complemento / correção de um registro anterior. O original permanece no histórico.'));
-  content.append(node('p',entry.text,'evolution-note'),node('strong','EVA: '+entry.eva+' / 10'));createPainMap(content,new Set(entry.painRegions||[]),false);content.append(node('p',entry.painNotes||'Sem descrição adicional da dor.'));
-  if(entry.authorUid===services.uid&&entry.appointmentId===appointment.id)content.append(button('Complementar / corrigir',()=>editor(entry)));
- }
- function editor(original=null){
-  content.replaceChildren();draftDirty=false;const form=node('form'),selected=new Set(original?.painRegions||[]);
-  const back=button('Voltar',()=>{if(!draftDirty||services.confirm('Descartar a evolução ainda não salva?'))overview()});
-  form.append(back,node('h3',(original?'Complemento / correção':'Evolução do dia')+' '+brDate(appointment.date)));
-  const textLabel=node('label','Descrever a evolução do paciente'),text=node('textarea');text.name='evolution';text.required=true;text.maxLength=20000;text.rows=8;text.value=original?.text||'';textLabel.append(text);form.append(textLabel);
-  const evaLabel=node('label','EVA atual (0 a 10)'),eva=node('select');eva.name='eva';eva.required=true;const blank=node('option','Selecione');blank.value='';eva.append(blank);for(let i=0;i<=10;i++){const option=node('option',String(i));option.value=String(i);eva.append(option)}eva.value=String(original?.eva??'');evaLabel.append(eva);form.append(evaLabel);
-  const map=node('details');map.append(node('summary','Marcar / descrever os locais de dor'));createPainMap(map,selected,true,()=>{draftDirty=true});
-  const painLabel=node('label','Descrição da dor local'),pain=node('textarea');pain.name='painNotes';pain.rows=3;pain.maxLength=4000;pain.value=original?.painNotes||'';painLabel.append(pain);map.append(painLabel);form.append(map);
-  const error=node('p');error.setAttribute('role','alert');form.append(error);const save=node('button','Fechar e salvar','primary');save.type='submit';form.append(save);
-  form.addEventListener('input',()=>{draftDirty=true});form.addEventListener('change',()=>{draftDirty=true});
-  form.onsubmit=async event=>{
-   event.preventDefault();if(saving)return;
-   if(!text.value.trim()||eva.value===''||!form.reportValidity()){error.textContent='Descreva a evolução e informe uma EVA entre 0 e 10.';return}
-   saving=true;save.disabled=true;back.disabled=true;close.disabled=true;error.textContent='';
-   try{
-    const entry=await services.save({appointmentId:appointment.id,patientKey:key,patientName:appointment.patient,patientCode:String(appointment.code||''),professional:appointment.professional,date:appointment.date,text:text.value.trim(),eva:Number(eva.value),painRegions:[...selected],painNotes:pain.value.trim(),correctionOf:original?.id||''});
-    entries.push(entry);draftDirty=false;services.toast('Evolução salva.','success');if(!closed)overview();
-   }catch(err){error.textContent=err?.code==='permission-denied'?'Sem permissão para salvar. Confira o vínculo da agenda e a publicação das regras no Firebase.':'Não foi possível salvar. Seu texto foi mantido; tente novamente.'}
-   finally{saving=false;save.disabled=false;back.disabled=false;close.disabled=false}
+ function discardButton(){return button('Descartar alterações',()=>{if(services.confirm('Descartar as alterações ainda não salvas?')){dirty=false;persistEditor=null;overview()}})}
+ function bodyEditor(){
+  content.replaceChildren();dirty=false;const original=currentMap(),selected=new Set(original.painRegions||[]),descriptions={...painDetailsOf(original)};let active=null;
+  content.append(button('Voltar e salvar',()=>leave(overview)),node('h3','Locais de dor'),node('p','Gire pelo botão ou deslize o corpo para os lados. Toque em uma região para marcá-la e descrever a dor.'));
+  const mapHost=node('div'),details=node('section',undefined,'body-region-editor'),error=node('p');error.setAttribute('role','status');error.setAttribute('aria-live','polite');
+  const map=createPainMap(mapHost,selected,true,(id,added)=>{if(added)dirty=true;active=id;renderRegion()});
+  function renderRegion(){
+   details.replaceChildren();if(!active){details.append(node('p','Selecione uma região do corpo.'));return}
+   const region=painRegions.find(item=>item[0]===active),label=node('label','Descrever a dor — '+region[1]),input=node('textarea');input.rows=4;input.maxLength=2000;input.name='regionDescription';input.dataset.region=active;input.value=descriptions[active]||'';input.oninput=()=>{descriptions[active]=input.value;dirty=true};label.append(input);details.append(label);
+   const remove=button('Remover marcação desta região',()=>{selected.delete(active);delete descriptions[active];active=null;dirty=true;map.refresh();renderRegion()});details.append(remove);
+  }
+  renderRegion();content.append(mapHost,details,error,button('Fechar e salvar',()=>leave(overview),true),discardButton());
+  persistEditor=async()=>{
+   if(!dirty)return true;const painDetails={};for(const id of selected){const value=String(descriptions[id]||'').trim();if(value)painDetails[id]=value}
+   const ownOriginal=original.kind==='body-map'&&writable(original)?original:null;
+   return Boolean(await saveData({...baseData(ownOriginal,'body-map'),text:'',eva:null,painRegions:[...selected],painDetails,painNotes:original.painNotes||''},error));
   };
-  content.append(form);text.focus();
+ }
+ function evolutionEditor(original=null){
+  content.replaceChildren();dirty=false;const editable=!original||writable(original),form=node('form');
+  form.append(button('Voltar e salvar',()=>leave(overview)),node('h3','Evolução do dia '+brDate(original?.date||appointment.date)));
+  if(original)form.append(node('p',(original.authorName||original.professional)+' • '+original.professional));
+  const label=node('label','Descrever a evolução do paciente'),text=node('textarea');text.name='evolution';text.rows=9;text.maxLength=20000;text.required=true;text.value=original?.text||'';text.readOnly=!editable;label.append(text);form.append(label);
+  const evaLabel=node('label','EVA atual (0 a 10)'),eva=node('select');eva.name='eva';eva.required=true;eva.disabled=!editable;const blank=node('option','Selecione');blank.value='';eva.append(blank);for(let i=0;i<=10;i++){const option=node('option',String(i));option.value=String(i);eva.append(option)}eva.value=String(original?.eva??'');evaLabel.append(eva);form.append(evaLabel);
+  const error=node('p');error.setAttribute('role','status');error.setAttribute('aria-live','polite');form.append(error);
+  form.oninput=()=>{if(editable)dirty=true};form.onchange=()=>{if(editable)dirty=true};
+  if(editable){const save=node('button','Fechar e salvar','primary');save.type='submit';form.append(save,discardButton())}
+  else form.append(node('p','Registro de outro profissional: somente leitura.'));
+  if(original){const trail=entries.filter(e=>e.kind!=='body-map'&&rootId(e)===rootId(original));if(trail.length>1){const audit=node('details');audit.append(node('summary','Histórico de alterações'));for(const item of newest(trail))audit.append(node('p',new Date(savedTime(item)).toLocaleString('pt-BR')+' • EVA '+item.eva+' • '+item.text,'evolution-note'));form.append(audit)}}
+  persistEditor=async()=>{
+   if(!dirty||!editable)return true;
+   if(!text.value.trim()||eva.value===''||!form.reportValidity()){error.textContent='Descreva a evolução e informe uma EVA entre 0 e 10 para salvar.';return false}
+   const map=currentMap();return Boolean(await saveData({...baseData(original,'evolution'),text:text.value.trim(),eva:Number(eva.value),painRegions:[...(map.painRegions||[])],painDetails:{...painDetailsOf(map)},painNotes:map.painNotes||''},error));
+  };
+  form.onsubmit=event=>{event.preventDefault();if(editable)dirty=true;leave(overview)};content.append(form);text.focus();
  }
  content.append(node('p','Carregando histórico…'));
  try{entries=await services.load(key);if(!closed)overview()}

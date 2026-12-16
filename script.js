@@ -1,4 +1,4 @@
-import { openPatientEvolution } from './patient-evolution.js?v=20261216-07';
+import { openPatientEvolution } from './patient-evolution.js?v=20261216-08';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js';
 import { getAnalytics, isSupported } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-analytics.js';
 import { browserLocalPersistence, browserSessionPersistence, createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword, signOut, updateProfile } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-auth.js';
@@ -308,7 +308,7 @@ async function showPatientEvolution(appointment){
    if(auth.currentUser?.uid!==user.uid||!canOpenPatientEvolution(appointment))throw new Error('Sessão encerrada.');
    const entry={...data,authorUid:user.uid,authorName:String(authorName).slice(0,200)};
    if(session){entry.id='apflow-demo-evolution-'+crypto.randomUUID();entry.createdAt=new Date().toISOString();entry.demo=true;session.evolutions??=[];session.evolutions.push(entry);session.notify();return entry}
-   const reference=await addDoc(collection(db,'evolucoesPacientes',data.patientKey,'registros'),{...entry,createdAt:serverTimestamp()});
+   const reference=await addDoc(collection(db,'evolucoesPacientes',data.patientKey,'registros'),{...entry,painDetails:JSON.stringify(entry.painDetails||{}),createdAt:serverTimestamp()});
    return {...entry,id:reference.id,createdAt:new Date().toISOString()};
   }
  });
