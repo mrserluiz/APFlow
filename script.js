@@ -1384,7 +1384,7 @@ async function openIndividualAccess(user,profile){
  const leave=document.createElement('button');leave.type='button';leave.className='secondary';leave.textContent='Sair';
  leave.onclick=()=>signOut(auth).then(()=>location.reload()).catch(()=>out.textContent='Não foi possível sair. Tente novamente.');
  panel.append(title,leave,out);document.body.append(panel);
- panel.addEventListener('cancel',event=>event.preventDefault());
+ panel.addEventListener('cancel',event=>{if(!profile.activated)event.preventDefault()});
  panel.showModal();
  if(!profile.activated){
   const form=document.createElement('form'),label=document.createElement('label'),input=document.createElement('input'),submit=document.createElement('button');
@@ -1400,17 +1400,47 @@ async function openIndividualAccess(user,profile){
  }
  currentIndividualProfile={...profile};
  if(!profile.professionalName){out.textContent='Conta sem vínculo. Procure a Administração.';return;}
- panel.className='individual-workspace';
- const greeting=document.createElement('p');greeting.textContent='Olá, '+(profile.name||profile.professionalName)+'.';
- panel.insertBefore(greeting,out);
+ document.body.classList.add('individual-session');
+ document.querySelector('.user-area strong').textContent=profile.professionalName;
+ document.querySelectorAll('.tool[data-view]').forEach(tool=>{tool.hidden=!['agendas','relatorio'].includes(tool.dataset.view)});
+ document.querySelectorAll('.admin-only').forEach(element=>element.hidden=true);
+ const agendaPage=document.querySelector('[data-page="agendas"]');
+ const reportPage=document.querySelector('[data-page="relatorio"]');
+ [...agendaPage.children].forEach(child=>child.hidden=true);
+ [...reportPage.children].forEach(child=>child.hidden=true);
+ out.className='individual-workspace';
+ agendaPage.append(out);
+ const workspaceTitle=document.createElement('h1');workspaceTitle.textContent='Minha agenda';
+ const greeting=document.createElement('p');greeting.setAttribute('role','status');
+ const closeWelcome=document.createElement('button');closeWelcome.type='button';closeWelcome.className='primary';closeWelcome.textContent='Fechar';
+ closeWelcome.onclick=()=>panel.close();
+ const hour=Number(new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
+ const professionalName=/^dr[.ªº(a)]|^dra\b/i.test(profile.professionalName)?profile.professionalName:'Dr(a). '+profile.professionalName;
+ title.textContent=(hour<12?'Bom dia':hour<18?'Boa tarde':'Boa noite')+', '+professionalName+'!';
+ panel.className='individual-welcome';
+ panel.replaceChildren(title,greeting,closeWelcome);
+ switchPage('agendas',false);
+ const todayKey=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const dateLabel=document.createElement('label');dateLabel.textContent='Dia da agenda';
- const date=document.createElement('input');date.type='date';date.value=dateKey(new Date());dateLabel.append(date);
+ const date=document.createElement('input');date.type='date';date.value=todayKey();dateLabel.append(date);
  const controls=document.createElement('div');controls.className='individual-day-controls';controls.append(dateLabel);
  const agendaOut=document.createElement('section');agendaOut.setAttribute('aria-live','polite');
  const reportOut=document.createElement('section');reportOut.setAttribute('aria-live','polite');
- out.replaceChildren(controls,agendaOut,reportOut);
+ out.replaceChildren(workspaceTitle,controls,agendaOut);
+ reportOut.className='individual-workspace individual-report-workspace';reportPage.append(reportOut);
  let ownAppointments=[],ownReports=[],appointmentError='',reportError='',stops=[];
+ let agendaLoaded=false,reportsLoaded=false;
+ function renderWelcome(){
+  const today=todayKey();
+  const scheduled=ownAppointments.filter(item=>item.date===today&&item.patient&&!item.cancelled&&!item.locked);
+  const patients=new Set(scheduled.map(item=>item.patientId||item.code||String(item.patient).trim().toLocaleLowerCase('pt-BR'))).size;
+  const pending=ownReports.filter(report=>['aguardando','confeccao'].includes(report.status)).length;
+  const patientTotal=agendaLoaded?patients:'—',reportTotal=reportsLoaded?pending:'—';
+  greeting.textContent='Hoje, dia '+reportBrDate(today)+', você tem '+patientTotal+' pacientes agendados e '+reportTotal+' relatórios a fazer.';
+  if(!agendaLoaded||!reportsLoaded)greeting.textContent+=' '+(appointmentError.startsWith('Não foi')||reportError.startsWith('Não foi')?'Não foi possível carregar todos os totais.':'Carregando seus totais…');
+ }
  function renderDay(){
+  renderWelcome();
   const heading=document.createElement('h3');heading.textContent='Agenda de '+(date.value?reportBrDate(date.value):'—');
   agendaOut.replaceChildren(heading);
   if(!date.value){const message=document.createElement('p');message.textContent='Escolha uma data e toque em Ver agenda.';agendaOut.append(message);return}
@@ -1426,6 +1456,7 @@ async function openIndividualAccess(user,profile){
   }
  }
  function renderOwnReports(){
+  renderWelcome();
   const heading=document.createElement('h3');heading.textContent='Meus relatórios';reportOut.replaceChildren(heading);
   if(reportError){const error=document.createElement('p');error.textContent=reportError;reportOut.append(error);return}
   const visible=ownReports.filter(report=>['aguardando','confeccao','pronto','entregue'].includes(report.status));
@@ -1446,24 +1477,25 @@ async function openIndividualAccess(user,profile){
  }
  function button(text,action){const control=document.createElement('button');control.type='button';control.className='secondary';control.textContent=text;control.onclick=action;controls.append(control);return control}
  function changeDay(delta){const selected=date.value?new Date(date.value+'T12:00:00'):new Date();selected.setDate(selected.getDate()+delta);date.value=dateKey(selected);renderDay()}
- button('Anterior',()=>changeDay(-1));button('Hoje',()=>{date.value=dateKey(new Date());renderDay()});button('Próximo',()=>changeDay(1));
+ button('Anterior',()=>changeDay(-1));button('Hoje',()=>{date.value=todayKey();renderDay()});button('Próximo',()=>changeDay(1));
  button('Ver agenda',()=>{renderDay();agendaOut.scrollIntoView?.({block:'nearest',behavior:'smooth'})});
  function connect(){
   stops.forEach(stop=>stop());stops=[];
   appointmentError='Carregando agenda…';reportError='Carregando relatórios…';renderDay();renderOwnReports();
   // A consulta usa apenas o profissional; a data é filtrada localmente, sem índice composto.
   stops.push(onSnapshot(query(collection(db,'agendamentos'),where('professional','==',profile.professionalName)),snapshot=>{
-   if(auth.currentUser?.uid!==user.uid||!panel.open)return;
-   ownAppointments=snapshot.docs.map(item=>({id:item.id,...item.data()}));appointmentError='';renderDay();
+   if(auth.currentUser?.uid!==user.uid||!out.isConnected)return;
+   ownAppointments=snapshot.docs.map(item=>({id:item.id,...item.data()}));appointmentError='';agendaLoaded=true;renderDay();
   },error=>{console.error(error);appointmentError='Não foi possível carregar sua agenda. Toque em Atualizar para tentar novamente.';renderDay()}));
   stops.push(onSnapshot(query(collection(db,'relatorios'),where('therapist','==',profile.professionalName)),snapshot=>{
-   if(auth.currentUser?.uid!==user.uid||!panel.open)return;
-   ownReports=snapshot.docs.map(item=>({id:item.id,...item.data()}));reportError='';renderOwnReports();
+   if(auth.currentUser?.uid!==user.uid||!out.isConnected)return;
+   ownReports=snapshot.docs.map(item=>({id:item.id,...item.data()}));reportError='';reportsLoaded=true;renderOwnReports();
   },error=>{console.error(error);reportError='Não foi possível carregar seus relatórios. Sua agenda continua disponível.';renderOwnReports()}));
  }
  button('Atualizar',connect);
  date.addEventListener('change',renderDay);date.addEventListener('input',renderDay);
- panel.addEventListener('close',()=>{stops.forEach(stop=>stop());panel.remove()},{once:true});
+ panel.addEventListener('close',()=>{panel.remove();out.scrollIntoView?.({block:'start'})},{once:true});
+ const stopAuth=onAuthStateChanged(auth,current=>{if(current?.uid===user.uid)return;stops.forEach(stop=>stop());stopAuth();panel.remove();out.remove();reportOut.remove();document.body.classList.remove('individual-session')});
  connect();
 
 }

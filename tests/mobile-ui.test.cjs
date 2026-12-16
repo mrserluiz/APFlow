@@ -10,13 +10,16 @@ const listeners=new Map();
 const user={uid:'physio',displayName:'Dra. Teste'};
 const profile={name:'Teste',role:'profissional',activated:true,professionalName:'Dra. Teste'};
 let preview,editor;
-const context=vm.createContext({document,console,Date,auth:{currentUser:user},currentIndividualProfile:profile,currentUserRole:'profissional',currentUserIsAdmin:false,adminFunctionsEnabled:false,db:{},labels:{entregue:'Entregue',pronto:'Pronto'},dateKey:()=> '2026-12-11',reportBrDate:value=>value.split('-').reverse().join('/'),collection:(_,name)=>name,where:(...values)=>values,query:(...values)=>values,onSnapshot:(q,ok,fail)=>{assert.equal(q.length,2,'No composite date query');listeners.set(q[0],{ok,fail});return()=>{}},openClinicalPreview:r=>preview=r,openClinicalEditor:r=>editor=r,showClinicalEditor:r=>editor=r,signOut:()=>Promise.resolve(),location:{reload(){}},normalizedRole:()=> 'profissional',setTimeout,clearTimeout});
+const context=vm.createContext({document,console,Date,Intl,onAuthStateChanged:()=>()=>{},switchPage:()=>{},auth:{currentUser:user},currentIndividualProfile:profile,currentUserRole:'profissional',currentUserIsAdmin:false,adminFunctionsEnabled:false,db:{},labels:{entregue:'Entregue',pronto:'Pronto'},dateKey:()=> '2026-12-11',reportBrDate:value=>value.split('-').reverse().join('/'),collection:(_,name)=>name,where:(...values)=>values,query:(...values)=>values,onSnapshot:(q,ok,fail)=>{assert.equal(q.length,2,'No composite date query');listeners.set(q[0],{ok,fail});return()=>{}},openClinicalPreview:r=>preview=r,openClinicalEditor:r=>editor=r,showClinicalEditor:r=>editor=r,signOut:()=>Promise.resolve(),location:{reload(){}},normalizedRole:()=> 'profissional',setTimeout,clearTimeout});
 const start=s.indexOf('async function openIndividualAccess'),end=s.indexOf('\nasync function routeAuthenticatedUser',start);
 const open=vm.runInContext(s.slice(start,end)+';openIndividualAccess',context);
 const snapshot=items=>({docs:items.map((data,index)=>({id:String(index),data:()=>data}))});
 (async()=>{
  await open(user,profile);
- const panel=document.querySelector('[aria-label="Acesso individual"]');
+ const welcome=document.querySelector('.individual-welcome');welcome.querySelector('button').click();
+ const panel=document.querySelector('[data-page="agendas"] .individual-workspace');
+ const reportsPanel=document.querySelector('[data-page="relatorio"] .individual-workspace');
+ panel.querySelector('input[type=date]').value='2026-12-11';
  listeners.get('relatorios').fail(new Error('Simulated report failure'));
  listeners.get('agendamentos').ok(snapshot([{time:'08:00',patient:'Paciente fictício',professional:'Dra. Teste',date:'2026-12-11',code:'001'}]));
  assert.match(panel.textContent,/08:00 — Paciente fictício/,'Report error must not hide agenda');
@@ -26,7 +29,7 @@ const snapshot=items=>({docs:items.map((data,index)=>({id:String(index),data:()=
  date.value='2026-12-11';[...panel.querySelectorAll('button')].find(b=>b.textContent==='Ver agenda').click();
  assert.match(panel.textContent,/08:00 — Paciente fictício/);
  listeners.get('relatorios').ok(snapshot([{patient:'Paciente fictício',therapist:'Dra. Teste',status:'entregue'}]));
- [...panel.querySelectorAll('button')].find(b=>b.textContent==='Editar relatório').click();
+ [...reportsPanel.querySelectorAll('button')].find(b=>b.textContent==='Editar relatório').click();
  assert.equal(editor.status,'entregue');assert.equal(editor.id,'0');
 
  const form=document.querySelector('#clinicalReportForm');
