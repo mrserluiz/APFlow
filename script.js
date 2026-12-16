@@ -1321,7 +1321,7 @@ async function redeemProfessionalInvite(user,code,name,username){
  });
 }
 registerForm.addEventListener('submit',async event=>{
- event.preventDefault();const data=new FormData(registerForm);const button=registerForm.querySelector('button');const error=document.querySelector('#registerError');const code=codeInputs.map(input=>input.value).join('').toUpperCase();
+ event.preventDefault();const data=new FormData(registerForm);const button=registerForm.querySelector('[type="submit"]');const error=document.querySelector('#registerError');const code=codeInputs.map(input=>input.value).join('').toUpperCase();
  error.textContent='';button.disabled=true;button.textContent='Vinculando conta...';registrationInProgress=true;
  let completed=false;
  try{
@@ -1333,7 +1333,11 @@ registerForm.addEventListener('submit',async event=>{
    try{credential=await createUserWithEmailAndPassword(auth,recoveryEmail,`AP:${String(data.get('password'))}`);}
    catch(reason){
     if(!individual||reason.code!=='auth/email-already-in-use')throw reason;
-    credential=await signInCompatible(recoveryEmail,data.get('password'));
+    try{credential=await signInCompatible(recoveryEmail,data.get('password'));}
+    catch(signInError){
+     if(['auth/invalid-credential','auth/wrong-password'].includes(signInError.code))throw new Error('existing-account-password');
+     throw signInError;
+    }
    }
    if(individual){
     await redeemProfessionalInvite(credential.user,code,data.get('fullName').trim(),username);
@@ -1345,7 +1349,7 @@ registerForm.addEventListener('submit',async event=>{
    registerForm.reset();completed=true;showToast(individual?'E-mail vinculado à ficha. Acesso individual ativado.':'Conta criada com sucesso.');
  }catch(reason){
    console.error('Falha ao vincular conta:',reason);
-   const messages={'invalid-code':'Código de cadastro incorreto.','invalid-invite':'Código inválido, expirado ou já utilizado.','profile-already-linked':'Este e-mail já possui um perfil. Entre normalmente ou procure a Administração.','invalid-username':'Digite um usuário válido.','invalid-recovery-email':'Digite um e-mail válido.'};
+   const messages={'existing-account-password':'Este e-mail já tem uma conta no APFlow. Para vinculá-la, use a senha já cadastrada ou toque em “Esqueceu a senha?”. Para criar uma conta de teste separada, use outro e-mail.','invalid-code':'Código de cadastro incorreto.','invalid-invite':'Código inválido, expirado ou já utilizado.','profile-already-linked':'Este e-mail já possui um perfil. Entre normalmente ou procure a Administração.','invalid-username':'Digite um usuário válido.','invalid-recovery-email':'Digite um e-mail válido.'};
    error.textContent=messages[reason.message]||(reason.code==='permission-denied'?'Vínculo não autorizado. Confira o código, o e-mail e a publicação das regras do Firebase.':firebaseMessage(reason));
    if(auth.currentUser)await signOut(auth).catch(()=>{});
  }finally{
@@ -1354,17 +1358,21 @@ registerForm.addEventListener('submit',async event=>{
  }
 });
 
-switchAuth.addEventListener('click',()=>{const registering=registerForm.classList.toggle('hidden')===false;loginForm.classList.toggle('hidden',registering);document.querySelector('#loginTitle').textContent=registering?'Criar nova conta':'Acesso ao sistema';switchAuth.textContent=registering?'Voltar para o login':'Criar uma nova conta';document.querySelector('#forgotPassword').hidden=registering;document.querySelector('#loginError').textContent='';document.querySelector('#registerError').textContent='';setTimeout(()=>registering?registerForm.elements.fullName.focus():loginForm.elements.username.focus(),50)});
+switchAuth.addEventListener('click',()=>{const registering=registerForm.classList.toggle('hidden')===false;loginForm.classList.toggle('hidden',registering);document.querySelector('#loginTitle').textContent=registering?'Criar nova conta':'Acesso ao sistema';switchAuth.textContent=registering?'Voltar para o login':'Criar uma nova conta';document.querySelector('#forgotPassword').hidden=false;document.querySelector('#loginError').textContent='';document.querySelector('#registerError').textContent='';setTimeout(()=>registering?registerForm.elements.fullName.focus():loginForm.elements.username.focus(),50)});
 document.querySelector('#forgotPassword').addEventListener('click',async()=>{
- const identifier=loginForm.elements.username.value.trim();
- if(!identifier){document.querySelector('#loginError').textContent='Digite o usuário ou e-mail antes de recuperar a senha.';loginForm.elements.username.focus();return}
- if(!identifier.includes('@')){document.querySelector('#loginError').textContent='Digite o e-mail cadastrado para receber a recuperação da senha.';loginForm.elements.username.focus();return}
+ const registering=!registerForm.classList.contains('hidden');
+ const error=document.querySelector(registering?'#registerError':'#loginError');
+ const field=registering?registerForm.elements.email:loginForm.elements.username;
+ const identifier=field.value.trim();
+ if(!identifier){error.textContent='Digite o e-mail cadastrado antes de recuperar a senha.';field.focus();return}
+ if(!identifier.includes('@')){error.textContent='Digite o e-mail cadastrado para receber a recuperação da senha.';field.focus();return}
  const email=normalizeEmail(identifier);
- const button=document.querySelector('#forgotPassword');button.disabled=true;
- try{await sendPasswordResetEmail(auth,email);showToast(`Enviamos o link de troca de senha para ${email}`,'success',7000)}
- catch(error){console.error(error);document.querySelector('#loginError').textContent=error?.code==='auth/user-not-found'?'Conta não encontrada com este e-mail.':firebaseMessage(error)}
+ const button=document.querySelector('#forgotPassword');button.disabled=true;error.textContent='';
+ try{await sendPasswordResetEmail(auth,email);error.textContent='Se houver uma conta com este e-mail, você receberá as instruções de recuperação. Depois, use a senha recuperada e o código neste cadastro.';showToast('Solicitação de recuperação enviada. Confira seu e-mail.','success',7000)}
+ catch(reason){console.error(reason);error.textContent=reason?.code==='auth/user-not-found'?'Conta não encontrada com este e-mail.':firebaseMessage(reason)}
  finally{button.disabled=false}
 });
+
 document.querySelector('#refreshAppButton')?.addEventListener('click',()=>location.reload());
 document.querySelector('#logoutButton').addEventListener('click',async()=>{await signOut(auth);location.reload()});
 async function openIndividualAccess(user,profile){
