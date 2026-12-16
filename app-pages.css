@@ -874,3 +874,9 @@ body.individual-session .individual-workspace{width:100%;max-width:none;margin:0
 .individual-welcome h2{margin:0 0 16px;font-size:24px}
 .individual-welcome p{line-height:1.6;margin-bottom:20px}
 .individual-welcome button{min-height:44px;width:100%}
+
+.individual-schedule-grid{max-width:100%;min-height:0;box-sizing:border-box;margin:8px 0;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.individual-schedule-grid .appointment-slot{cursor:default;min-height:118px}
+.individual-schedule-grid .column-markers span{height:auto;min-height:24px;padding:4px 6px;color:#fff;font-size:12px;font-weight:700}
+.individual-grid-hint{font-size:13px;color:#456579}
+@media(min-width:1000px){.individual-grid-hint{display:none}}

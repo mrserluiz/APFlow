@@ -1378,6 +1378,45 @@ document.querySelector('#forgotPassword').addEventListener('click',async()=>{
 
 document.querySelector('#refreshAppButton')?.addEventListener('click',()=>location.reload());
 document.querySelector('#logoutButton').addEventListener('click',async()=>{await signOut(auth);location.reload()});
+function renderIndividualAgendaGrid(root,records,selectedDay,profile){
+ const day=records.filter(item=>item.date===selectedDay&&item.cancelled!==true&&item.locked!==false);
+ const defaults=defaultProfessionals.find(person=>(profile.professionalId&&person.id===profile.professionalId)||person.name===profile.professionalName||currentProfessionalName(person.name)===profile.professionalName);
+ const columns=agendaColumnCount({agendaColumns:profile.agendaColumns||defaults?.agendaColumns||Math.max(4,...day.map(item=>Number(item.column)||0))});
+ const group=profile.scheduleGroup||defaults?.scheduleGroup||'';
+ const periods=group.includes('Manhã')?['manha']:group.includes('Tarde')?['tarde']:['manha','tarde'];
+ const hint=document.createElement('p');hint.className='individual-grid-hint';hint.textContent='Deslize para os lados para ver todas as colunas.';
+ const grid=document.createElement('div');grid.className='physio-schedule individual-schedule-grid';grid.style.setProperty('--agenda-columns',columns);grid.dataset.columns=String(columns);
+ grid.setAttribute('role','region');grid.setAttribute('aria-label','Grade de horários de '+profile.professionalName);grid.tabIndex=0;
+ for(const period of periods){
+  const divider=document.createElement('h4');divider.className='period-divider';divider.textContent=period==='manha'?'Bloco da manhã':'Bloco da tarde';grid.append(divider);
+  const markers=document.createElement('div');markers.className='column-markers';
+  for(let column=1;column<=columns;column++){const marker=document.createElement('span');marker.className='column-'+column;marker.textContent=column===columns?'Agenda cinza':'Coluna '+column;markers.append(marker)}
+  grid.append(markers);
+  const extras=day.map(item=>String(item.time||'')).filter(time=>/^\d{2}:\d{2}$/.test(time)&&(period==='manha'?time<'12:00':time>='12:00'));
+  const times=[...new Set([...agendaSlots[period],...extras])].sort();
+  for(const time of times){
+   const row=document.createElement('div');row.className='schedule-row';
+   for(let column=1;column<=columns;column++){
+    const slot=document.createElement('article');slot.className='appointment-slot column-'+column;slot.dataset.time=time;slot.dataset.column=String(column);slot.setAttribute('aria-label',time+' — coluna '+column);
+    const timeLabel=document.createElement('strong');timeLabel.className='slot-time';timeLabel.textContent=time;slot.append(timeLabel);
+    const entries=day.filter(item=>item.time===time&&Math.min(columns,Math.max(1,Number(item.column)||1))===column);
+    if(entries.some(item=>item.locked===true)){
+     slot.classList.add('locked');const locked=document.createElement('span');locked.className='slot-empty';locked.textContent='🔒 Horário travado';slot.append(locked);
+    }else if(entries.some(item=>item.patient)){
+     slot.classList.add('occupied');
+     for(const item of entries.filter(item=>item.patient)){
+      const name=document.createElement('strong');name.className='patient-name';name.textContent=item.patient;
+      const detail=document.createElement('small');detail.textContent='Nº '+(item.code||'—')+' • '+(item.agreement||'')+(item.present?' • Confirmado':'');
+      slot.append(name,detail);
+     }
+    }else{const empty=document.createElement('span');empty.className='slot-empty';empty.textContent='Horário livre';slot.append(empty)}
+    row.append(slot);
+   }
+   grid.append(row);
+  }
+ }
+ root.append(hint,grid);
+}
 async function openIndividualAccess(user,profile){
  const panel=document.createElement('dialog');
  panel.style.cssText='width:min(620px,94vw);max-height:90dvh;overflow:auto;padding:20px;border-radius:12px';
@@ -1451,12 +1490,7 @@ async function openIndividualAccess(user,profile){
   const day=ownAppointments.filter(item=>item.date===date.value&&item.patient&&!item.cancelled&&!item.locked).sort((a,b)=>String(a.time).localeCompare(String(b.time))||Number(a.column)-Number(b.column));
   const summary=document.createElement('p');summary.textContent=day.length+' atendimento(s) nesta data.';agendaOut.append(summary);
   if(!day.length){const empty=document.createElement('p');empty.textContent='Nenhum atendimento agendado para este dia.';agendaOut.append(empty)}
-  for(const item of day){
-   const card=document.createElement('article');card.className='individual-agenda-card';
-   const name=document.createElement('strong');name.textContent=[item.time,item.patient].filter(Boolean).join(' — ');
-   const details=document.createElement('p');details.textContent='Código: '+(item.code||'—')+' • '+(item.agreement||'Convênio não informado')+(item.present?' • Confirmado':'');
-   card.append(name,details);agendaOut.append(card);
-  }
+  renderIndividualAgendaGrid(agendaOut,ownAppointments,date.value,profile);
  }
  function renderOwnReports(){
   renderWelcome();
