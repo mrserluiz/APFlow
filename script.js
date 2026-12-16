@@ -1525,8 +1525,11 @@ function renderIndividualAgendaGrid(root,records,selectedDay,profile,onSelect=nu
      slot.classList.add('occupied');
      for(const item of entries.filter(item=>item.patient)){
       const name=document.createElement('strong');name.className='patient-name';name.textContent=item.patient;
-      const detail=document.createElement('small');detail.textContent='Nº '+(item.code||'—')+' • '+(item.agreement||'')+(item.present?' • Confirmado':'');
+      const detail=document.createElement('small');detail.textContent='Nº '+(item.code||'—')+' • '+(item.agreement||'');
       slot.append(name,detail);
+     }
+     if(entries.some(item=>item.patient&&item.present)){
+      const confirmed=document.createElement('span');confirmed.className='patient-actions';confirmed.textContent='✅';confirmed.setAttribute('role','img');confirmed.setAttribute('aria-label','Atendimento confirmado');slot.append(confirmed);
      }
     }else{const empty=document.createElement('span');empty.className='slot-empty';empty.textContent='Horário livre';slot.append(empty)}
     if(onSelect){slot.tabIndex=0;slot.setAttribute('role','button');slot.addEventListener('click',()=>onSelect(time,column));slot.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onSelect(time,column)}})}
