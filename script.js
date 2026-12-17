@@ -1,3 +1,5 @@
+import { agendaConfiguration, agendaTimes, agendaSlotGroups, isListAgenda, openAgendaSettings, agendaProfilePatch } from './agenda-settings.js?v=20261217-02';
+import { isEvaluationAgenda, evaluationAgendaTimes, renderEvaluationAgenda, appointmentPatientMetadata } from './evaluation-agenda.js?v=20261217-02';
 import { openPatientEvolution } from './patient-evolution.js?v=20261216-14';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js';
 import { getAnalytics, isSupported } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-analytics.js';
@@ -34,10 +36,11 @@ let appointments=[];let stopAppointments=null;
 let agendaMode=null;let moveSource=null;let selectedAgendaAppointment=null;let pendingScheduleAction=null;let pendingChargeAppointment=null;let appointmentContext='agendar';
 const defaultAuthorizationPortals=[{id:'orizon-brasil',name:'Orizon Brasil',url:'https://www.orizonbrasil.com.br/acesso-restrito.html',iconUrl:'',openMode:'internal',active:true,order:1,isDefault:true}];
 let portals=[...defaultAuthorizationPortals];let portalsConnected=false;let currentUserIsAdmin=false;let currentUserRole='equipe';let adminFunctionsEnabled=true;let currentPortalUrl='';let activeClinicalReport=null;let pendingClinicalStart=null;let currentIndividualProfile=null;
-const defaultProcedures=['Médico','Cinesio Manhã','Eletro Manhã','Cinesio Tarde','Eletro Tarde','Acupuntura','RPG','Hidroterapia','Pilates','Uro-Ginecológica','Cirurgia','Osteopatia','Programa Longevidade','Massagem','Terapia Ocupacional','Quiropraxia'];
+const defaultProcedures=['Avaliações','Médico','Cinesio Manhã','Eletro Manhã','Cinesio Tarde','Eletro Tarde','Acupuntura','RPG','Hidroterapia','Pilates','Uro-Ginecológica','Cirurgia','Osteopatia','Programa Longevidade','Massagem','Terapia Ocupacional','Quiropraxia'];
 let procedures=[...defaultProcedures];
 const clinicTreatmentTypes=['Fisioterapia','Geriátrica','Hidroterapia','Início plano','Labiríntica','Limpeza de pele','Massagem','Neurológica'];
 const defaultProfessionals=[
+ {id:'avaliacao',name:'Avaliação',profession:'Avaliação',scheduleGroup:'Avaliações',agendaColumns:4,isDefault:true},
  {id:'vanessa',name:'Dra. Vanessa',profession:'Fisioterapeuta',scheduleGroup:'Cinesio Manhã',agendaColumns:5,isDefault:true},
  {id:'camila',name:'Dra. Camila',profession:'Fisioterapeuta',scheduleGroup:'Cinesio Manhã',agendaColumns:5,isDefault:true},
  {id:'tamires',name:'Dra. Tamires',profession:'Fisioterapeuta',scheduleGroup:'Eletro Manhã',agendaColumns:4,isDefault:true},
@@ -595,6 +598,26 @@ function professionalDisplayName(person){
 }
 function appendProfessionalLink(list,person){const link=document.createElement('button');link.type='button';link.className='professional-link';link.innerHTML=`<span></span><b>›</b>`;link.querySelector("span").textContent=professionalDisplayName(person);link.title=person.name;link.addEventListener('click',()=>openProfessionalAgenda(person.name));list.append(link)}
 function agendaColumnCount(person){return Math.min(6,Math.max(3,Number(person?.agendaColumns)||4))}
+
+function configureProfessionalAgenda(person){
+ if(!currentUserIsAdmin||!adminFunctionsEnabled)return;
+ return openAgendaSettings(person,async config=>{
+  if(!currentUserIsAdmin||!adminFunctionsEnabled)throw new Error('Somente o administrador pode configurar agendas.');
+  const users=await getDocs(collection(db,'usuarios'));
+  const linked=users.docs.filter(item=>agendaProfilePatch(item.data(),person,config));
+  if(linked.length>400)throw new Error('Há muitas contas vinculadas para salvar de uma vez. Contate o administrador técnico.');
+  await runTransaction(db,async tx=>{
+   const professionalRef=doc(db,'profissionais',person.id);
+   const [professionalSnapshot,...profiles]=await Promise.all([tx.get(professionalRef),...linked.map(item=>tx.get(item.ref))]);
+   const current=professionalSnapshot.data();
+   if(current?.name&&current.name!==person.name)throw new Error('O profissional foi alterado. Atualize a página e tente novamente.');
+   tx.set(professionalRef,{name:person.name,profession:person.profession||procedureName(person),scheduleGroup:procedureName(person),agendaColumns:agendaColumnCount(person),active:person.active!==false,agendaConfig:config,updatedAt:serverTimestamp()},{merge:true});
+   profiles.forEach((profile,index)=>{if(!profile.exists())return;const patch=agendaProfilePatch(profile.data(),person,config);if(patch)tx.update(linked[index].ref,{...patch,updatedAt:serverTimestamp()})});
+  });
+  showToast('Configuração da agenda salva. Os profissionais devem atualizar a página.','success');
+ });
+}
+
 function renderTherapists(){
  const filter=document.querySelector('#therapistFilter');const request=document.querySelector('#requestTherapist');const agenda=document.querySelector('#agendaProfessional');
  const selectedFilter=filter.value;const selectedRequest=request.value;const selectedAgenda=agenda.value;
@@ -610,7 +633,7 @@ function renderTherapists(){
  therapists.forEach(person=>{
   const row=document.createElement('div');row.className='admin-row';row.dataset.professionalRow=person.id;const currentColumns=agendaColumnCount(person);
   row.innerHTML=`<div><strong>${person.name}</strong><small>${procedureName(person)}</small></div><label class="column-setting">Agenda <select aria-label="Colunas da agenda de ${person.name}">${[3,4,5,6].map(value=>`<option value="${value}" ${currentColumns===value?'selected':''}>${value} colunas</option>`).join('')}</select></label>`;
-  const select=row.querySelector('select');select.addEventListener('change',async event=>{event.target.disabled=true;try{const payload={name:person.name,profession:person.profession||procedureName(person),scheduleGroup:procedureName(person),agendaColumns:Number(event.target.value),active:person.active!==false,updatedAt:serverTimestamp()};await setDoc(doc(db,'profissionais',person.id),payload,{merge:true});showToast('Formato da agenda atualizado.')}catch(error){console.error(error);showToast('Não foi possível atualizar a agenda.')}finally{event.target.disabled=false}});const actions=document.createElement('div');actions.style.cssText='display:flex;flex-wrap:wrap;gap:6px';
+  const select=row.querySelector('select');if(isListAgenda(person))select.closest('label').hidden=true;select.addEventListener('change',async event=>{event.target.disabled=true;try{const payload={name:person.name,profession:person.profession||procedureName(person),scheduleGroup:procedureName(person),agendaColumns:Number(event.target.value),active:person.active!==false,updatedAt:serverTimestamp()};await setDoc(doc(db,'profissionais',person.id),payload,{merge:true});showToast('Formato da agenda atualizado.')}catch(error){console.error(error);showToast('Não foi possível atualizar a agenda.')}finally{event.target.disabled=false}});const actions=document.createElement('div');actions.style.cssText='display:flex;flex-wrap:wrap;gap:6px';const configure=document.createElement('button');configure.type='button';configure.className='secondary';configure.textContent='Configurar agenda';configure.onclick=()=>configureProfessionalAgenda(person);actions.append(configure);
   for(const [label,remove] of [['Abrir ficha',false],[person.active===false?'Reativar':'Inativar',true]]){
    const action=document.createElement('button');action.type='button';action.className=remove?'danger-button':'secondary';action.textContent=label;
    action.addEventListener('click',async()=>{
@@ -714,11 +737,16 @@ function createAgendaSlot(time,column,appointment,emptyLabel){
 }
 function renderAgenda(){
  const root=document.querySelector('#agendaSchedule');const selectedName=document.querySelector('#agendaProfessional').value;const professional=therapists.find(person=>person.name===selectedName);const columns=agendaColumnCount(professional);
- root.style.setProperty('--agenda-columns',columns);root.dataset.columns=String(columns);root.innerHTML='';
+ root.style.setProperty('--agenda-columns',columns);root.dataset.columns=String(columns);root.innerHTML='';root.classList.remove('evaluation-agenda-root');
  if(!selectedName){root.innerHTML='<div class="agenda-welcome"><strong>Selecione um profissional</strong><p>Escolha uma agenda para visualizar os horários da manhã e da tarde.</p></div>';return}
+ if(isListAgenda(professional||{name:selectedName})){
+  root.classList.add('evaluation-agenda-root');
+  renderEvaluationAgenda(root,appointments,dateKey(selectedDate),professional,{onActivate:(time,column,item,row)=>handleSlotClick(row,item),onDoubleActivate:(time,column,item,row)=>{if(item?.locked)return;if(item){if(!canOpenPatientEvolution(item))openPatientRecord(item)}else openAppointment(row,null,'agendar')}});
+  return;
+ }
  const allowedPeriods=professional?.scheduleGroup?.includes('Manhã')?['manha']:professional?.scheduleGroup?.includes('Tarde')?['tarde']:['manha','tarde'];
  const activeAppointments=appointments.filter(item=>item.cancelled!==true&&item.locked!==false);
- Object.entries(agendaSlots).filter(([period])=>allowedPeriods.includes(period)).forEach(([period,slots])=>{
+ Object.entries(agendaSlotGroups(professional,activeAppointments)).forEach(([period,slots])=>{
   const divider=document.createElement('div');divider.className='period-divider';divider.textContent=period==='manha'?'Bloco da manhã':'Bloco da tarde';root.append(divider);
   const markers=document.createElement('div');markers.className='column-markers';markers.innerHTML=Array.from({length:columns},(_,index)=>`<span class="column-${index+1}"></span>`).join('');root.append(markers);
   if(agendaMode==='encaixar'){
@@ -1176,11 +1204,11 @@ async function openPatientSearch(){
 }
 async function setWholeDayLock(lock){
  const professionalName=document.querySelector('#agendaProfessional').value;const professional=therapists.find(item=>item.name===professionalName);if(!professional)return;
- const columns=agendaColumnCount(professional);const periods=professional.scheduleGroup?.includes('Manhã')?['manha']:professional.scheduleGroup?.includes('Tarde')?['tarde']:['manha','tarde'];const times=periods.flatMap(period=>agendaSlots[period]);const active=appointments.filter(item=>item.cancelled!==true&&item.locked!==false);const batch=writeBatch(db);let changes=0;
- if(lock){for(const time of times)for(let column=1;column<=columns;column++){if(active.some(item=>item.time===time&&Number(item.column)===column))continue;const ref=doc(collection(db,'agendamentos'));batch.set(ref,{professional:professionalName,date:dateKey(selectedDate),time,column,locked:true,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});changes++}}
- else active.filter(item=>item.locked===true).forEach(item=>{batch.update(doc(db,'agendamentos',item.id),{locked:false,updatedAt:serverTimestamp()});changes++});
+ const columns=isListAgenda(professional)?1:agendaColumnCount(professional);const times=agendaTimes(professional);const active=appointments.filter(item=>item.cancelled!==true&&item.locked!==false);const operations=[];let changes=0;
+ if(lock){for(const time of times)for(let column=1;column<=columns;column++){if(active.some(item=>item.time===time&&Number(item.column)===column))continue;const ref=doc(collection(db,'agendamentos'));operations.push(batch=>batch.set(ref,{professional:professionalName,date:dateKey(selectedDate),time,column,locked:true,createdAt:serverTimestamp(),updatedAt:serverTimestamp()}));changes++}}
+ else active.filter(item=>item.locked===true).forEach(item=>{operations.push(batch=>batch.update(doc(db,'agendamentos',item.id),{locked:false,updatedAt:serverTimestamp()}));changes++});
  if(!changes){showToast(lock?'Não há células vazias para travar.':'Não há células travadas.');return}
- await batch.commit();document.querySelector('#dayLockDialog').close();resetAgendaMode();showToast(lock?'Todas as células vazias foram travadas.':'Todas as células foram destravadas.');
+ await commitBatches(operations);document.querySelector('#dayLockDialog').close();resetAgendaMode();showToast(lock?'Todas as células vazias foram travadas.':'Todas as células foram destravadas.');
 }
 document.querySelector('#scheduleActionForm').addEventListener('submit',async event=>{
  event.preventDefault();if(event.submitter?.id!=='confirmScheduleAction'){document.querySelector('#scheduleActionDialog').close();return}
@@ -1234,6 +1262,7 @@ appointmentForm.addEventListener('submit',async event=>{
  if(!appointmentSelectedPatient){const found=await findAppointmentPatient();if(!found){showToast('Pesquise e selecione um paciente cadastrado antes de salvar.','warning');appointmentForm.elements.patientSearch.focus();return}}
  const data=new FormData(appointmentForm);const id=data.get('appointmentId');const previous=appointments.find(item=>item.id===id);
  const payload={professional:document.querySelector('#agendaProfessional').value,date:dateKey(selectedDate),time:data.get('time'),column:Number(data.get('column')),patient:data.get('patient').trim(),patientId:data.get('patientId')||appointmentSelectedPatient?.patientDocId||appointmentSelectedPatient?.id||'',code:data.get('code').trim(),birthDate:appointmentSelectedPatient?.birthDate||'',agreement:data.get('agreement')||'Particular',treatment:data.get('treatment').trim(),billed:previous?.billed===true,present:previous?.present===true,fit:appointmentContext==='encaixar'||previous?.fit===true,updatedAt:serverTimestamp()};
+ Object.assign(payload,appointmentPatientMetadata(appointmentSelectedPatient||{},previous||{}));
  const button=appointmentForm.querySelector('[type="submit"]');button.disabled=true;
  try{if(id)await updateDoc(doc(db,'agendamentos',id),payload);else await addDoc(collection(db,'agendamentos'),{...payload,createdAt:serverTimestamp()});appointmentDialog.close();showToast(appointmentContext==='encaixar'?'Encaixe salvo.':'Agendamento salvo.');resetAgendaMode()}
  catch(error){console.error(error);showToast('Não foi possível salvar. Publique as regras do Firestore.')}
@@ -1552,8 +1581,8 @@ async function openUserAgendaAssignments(uid,user){
     const accessRef=doc(db,'acessosProfissionais',primary.id);
     const [access,...professionalDocs]=await Promise.all([tx.get(accessRef),...chosen.map(person=>tx.get(doc(db,'profissionais',person.id)))]);
     if(access.data()?.uid&&access.data().uid!==uid)throw new Error('A agenda principal já pertence a outra conta.');
-    chosen.forEach((person,index)=>{if(!professionalDocs[index].exists())tx.set(doc(db,'profissionais',person.id),{name:person.name,profession:person.profession||procedureName(person),scheduleGroup:procedureName(person),agendaColumns:agendaColumnCount(person),active:true})});
-    const assignments=chosen.map(person=>({professionalId:person.id,professionalName:person.name,scheduleGroup:procedureName(person),agendaColumns:agendaColumnCount(person)}));
+    chosen.forEach((person,index)=>{if(!professionalDocs[index].exists())tx.set(doc(db,'profissionais',person.id),{name:person.name,profession:person.profession||procedureName(person),scheduleGroup:procedureName(person),agendaColumns:agendaColumnCount(person),...(person.agendaConfig?{agendaConfig:person.agendaConfig}:{}),active:true})});
+    const assignments=chosen.map(person=>({professionalId:person.id,professionalName:person.name,scheduleGroup:procedureName(person),agendaColumns:agendaColumnCount(person),...(person.agendaConfig?{agendaConfig:person.agendaConfig}:{})}));
     tx.update(reference,{role:'profissional',activated:current.activated!==false,professionalId:primary.id,professionalName:primary.name,professionalIds:ids,professionalNames:[...new Set(chosen.map(person=>person.name))],agendaAssignments:assignments,agendaIdsByName:Object.fromEntries(chosen.map(person=>[person.name,person.id])),updatedAt:serverTimestamp()});
     if(!access.data()?.uid)tx.set(accessRef,{uid,email:current.email||''});
    });
@@ -1565,11 +1594,19 @@ async function openUserAgendaAssignments(uid,user){
 }
 
 function renderIndividualAgendaGrid(root,records,selectedDay,profile,onSelect=null){
+ if(typeof isListAgenda==='function'&&isListAgenda(profile)){
+  renderEvaluationAgenda(root,records,selectedDay,profile,{
+   canActivate:item=>Boolean((item?.patient&&typeof canOpenPatientEvolution==='function'&&canOpenPatientEvolution(item))||onSelect),
+   onActivate:(time,column,item)=>{if(item?.patient&&typeof canOpenPatientEvolution==='function'&&canOpenPatientEvolution(item))showPatientEvolution(item);else onSelect?.(time,column)}
+  });return;
+ }
+
  const day=records.filter(item=>item.date===selectedDay&&item.cancelled!==true&&item.locked!==false);
  const defaults=defaultProfessionals.find(person=>(profile.professionalId&&person.id===profile.professionalId)||person.name===profile.professionalName||currentProfessionalName(person.name)===profile.professionalName);
  const columns=agendaColumnCount({agendaColumns:profile.agendaColumns||defaults?.agendaColumns||Math.max(4,...day.map(item=>Number(item.column)||0))});
  const group=profile.scheduleGroup||defaults?.scheduleGroup||'';
- const periods=group.includes('Manhã')?['manha']:group.includes('Tarde')?['tarde']:['manha','tarde'];
+ const configured=typeof agendaSlotGroups==='function'?agendaSlotGroups({...defaults,...profile},day):null;
+ const periods=configured?Object.keys(configured):group.includes('Manhã')?['manha']:group.includes('Tarde')?['tarde']:['manha','tarde'];
  const hint=document.createElement('p');hint.className='individual-grid-hint';hint.textContent='Deslize para os lados para ver todas as colunas.';
  const grid=document.createElement('div');grid.className='physio-schedule individual-schedule-grid';grid.style.setProperty('--agenda-columns',columns);grid.dataset.columns=String(columns);
  grid.setAttribute('role','region');grid.setAttribute('aria-label','Grade de horários de '+profile.professionalName);grid.tabIndex=0;
@@ -1579,7 +1616,7 @@ function renderIndividualAgendaGrid(root,records,selectedDay,profile,onSelect=nu
   for(let column=1;column<=columns;column++){const marker=document.createElement('span');marker.className='column-'+column;marker.textContent=column===columns?'Agenda cinza':'Coluna '+column;markers.append(marker)}
   grid.append(markers);
   const extras=day.map(item=>String(item.time||'')).filter(time=>/^\d{2}:\d{2}$/.test(time)&&(period==='manha'?time<'12:00':time>='12:00'));
-  const times=[...new Set([...agendaSlots[period],...extras])].sort();
+  const times=[...new Set([...(configured?.[period]||agendaSlots[period]),...extras])].sort();
   for(const time of times){
    const row=document.createElement('div');row.className='schedule-row';
    for(let column=1;column<=columns;column++){
@@ -1656,6 +1693,7 @@ async function openIndividualAccess(user,profile){
  panel.replaceChildren(title,greeting,closeWelcome);
  switchPage('agendas',false);
  const assignedNames=individualProfessionalNames(profile);
+ const liveAgendaProfiles=new Map();
  let selectedAgendaName=profile.professionalName;
  const agendaSelect=document.createElement('select');agendaSelect.setAttribute('aria-label','Agenda ou setor');
  assignedNames.forEach(name=>{const assignment=profile.agendaAssignments?.find(item=>item.professionalName===name);const option=document.createElement('option');option.value=name;option.textContent=name+(assignment?.scheduleGroup?' — '+assignment.scheduleGroup:'');agendaSelect.append(option)});
@@ -1693,8 +1731,8 @@ async function openIndividualAccess(user,profile){
   const day=agendaRecords.filter(item=>item.date===date.value&&item.patient&&!item.cancelled&&!item.locked).sort((a,b)=>String(a.time).localeCompare(String(b.time))||Number(a.column)-Number(b.column));
   const summary=document.createElement('p');summary.textContent=day.length+' atendimento(s) nesta data.';agendaOut.append(summary);
   if(!day.length){const empty=document.createElement('p');empty.textContent='Nenhum atendimento agendado para este dia.';agendaOut.append(empty)}
-  const assignment=profile.agendaAssignments?.find(item=>item.professionalName===selectedAgendaName);
-  renderIndividualAgendaGrid(agendaOut,agendaRecords,date.value,{...profile,...assignment,professionalName:selectedAgendaName},demoSession?(time,column)=>openIndividualDemoAppointment(demoSession,date.value,time,column):null);
+  const assignment=liveAgendaProfiles.get(selectedAgendaName)||profile.agendaAssignments?.find(item=>item.professionalName===selectedAgendaName);
+  renderIndividualAgendaGrid(agendaOut,agendaRecords,date.value,{...profile,...assignment,professionalName:selectedAgendaName,agendaConfig:assignment?.agendaConfig||(selectedAgendaName===profile.professionalName?profile.agendaConfig:undefined)},demoSession?(time,column)=>openIndividualDemoAppointment(demoSession,date.value,time,column):null);
  }
  function renderOwnReports(){
   renderWelcome();
@@ -1725,6 +1763,14 @@ async function openIndividualAccess(user,profile){
   if(demoSession){
    demoSession.onChange=()=>{ownAppointments=demoSession.appointments;ownReports=demoSession.reports;appointmentError='';reportError='';agendaLoaded=true;reportsLoaded=true;renderDay();renderOwnReports()};
    demoSession.onChange();return;
+  }
+  if(typeof getDoc==='function')for(const name of assignedNames){
+   const assignment=profile.agendaAssignments?.find(item=>item.professionalName===name);
+   const id=profile.agendaIdsByName?.[name]||assignment?.professionalId||(name===profile.professionalName?profile.professionalId:null);
+   if(id)void getDoc(doc(db,'profissionais',id)).then(snapshot=>{
+    if(auth.currentUser?.uid!==user.uid||!out.isConnected||!snapshot.exists())return;
+    liveAgendaProfiles.set(name,{...assignment,...snapshot.data(),professionalName:name});renderDay();
+   }).catch(error=>console.warn('Configuração da agenda indisponível:',error.code||error.message));
   }
   appointmentError='Carregando agenda…';reportError='Carregando relatórios…';agendaLoaded=false;reportsLoaded=false;renderDay();renderOwnReports();
   const chunks=[];for(let offset=0;offset<assignedNames.length;offset+=10)chunks.push(assignedNames.slice(offset,offset+10));
@@ -1857,7 +1903,7 @@ const demoPatients=[
  ['Sandra Regina Moura','10395','Outros','Fisioterapia'],['Tiago Cardoso Neves','10407','IAMSPE','Reabilitação'],['Valéria Cristina Prado','10412','IAMSPE','Ortopedia'],['Wesley Araújo Farias','10426','Outros','Cinesioterapia']
 ];
 function demoSlotsFor(person){
- const periods=person.scheduleGroup?.includes('Manhã')?['manha']:person.scheduleGroup?.includes('Tarde')?['tarde']:['manha','tarde'];return periods.flatMap(period=>agendaSlots[period])
+ return agendaTimes(person)
 }
 async function commitBatches(operations){
  for(let start=0;start<operations.length;start+=400){const batch=writeBatch(db);operations.slice(start,start+400).forEach(operation=>operation(batch));await batch.commit()}

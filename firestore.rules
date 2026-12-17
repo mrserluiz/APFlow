@@ -141,7 +141,8 @@ service cloud.firestore {
     }
 
     match /profissionais/{professionalId} {
-      allow read: if staff();
+      allow get: if staff() || professionalOwns(resource.data.name);
+      allow list: if staff();
       allow create, update, delete: if isAdmin();
     }
 
