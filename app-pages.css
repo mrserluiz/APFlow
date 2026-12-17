@@ -936,3 +936,9 @@ body.individual-session .individual-workspace{width:100%;max-width:none;margin:0
 .admin-treatment-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-bottom:1px solid #e0e7eb}
 .admin-treatment-row span{overflow-wrap:anywhere}
 .admin-treatment-row button{flex-shrink:0}
+
+.compact-floating-list{position:fixed!important;z-index:10000!important;inset:auto;margin:0!important;padding:0!important;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;border:1px solid #b4c6d0;border-radius:5px;background:#fff;box-shadow:0 6px 18px #18374933;gap:0!important}
+.compact-floating-list[hidden]{display:none!important}
+.compact-floating-list button{display:block!important;width:100%;min-height:30px!important;height:auto!important;padding:6px 10px!important;margin:0!important;border:0!important;border-bottom:1px solid #e5ebee!important;border-radius:0!important;background:#fff;color:#294b5f;text-align:left;font-size:12px!important;line-height:1.35!important;cursor:pointer}
+.compact-floating-list button:hover,.compact-floating-list button:focus-visible{background:#e3f0f8;outline:2px solid #72aacc;outline-offset:-2px}
+.compact-floating-list button strong{font-size:12px}.compact-floating-list button span{display:block;font-size:10px!important}.compact-floating-list p{padding:8px 10px!important;margin:0!important;font-size:12px!important}

@@ -1,3 +1,4 @@
+import {initializeFloatingLists,initializeProfessionalSearch} from './floating-lists.js?v=20261217-10';
 import {mergeEvaluationPatients,isEvaluationPatient,markEvaluationPatient,evaluationPatientLabel,evaluationIdentityKeys} from './evaluation-patients.js?v=20261217-06';
 import {rememberEvaluationPosition,restoreEvaluationPosition,disposeEvaluationLists} from './evaluation-position.js?v=20261217-06';
 import { agendaConfiguration, agendaTimes, agendaSlotGroups, isListAgenda, openAgendaSettings, agendaProfilePatch } from './agenda-settings.js?v=20261217-06';
@@ -1013,7 +1014,7 @@ function normalizePatientRecord(item){return patientData(item)}
 function requestPatientKey(item){if(!hasPermanentPatientCode(item.code)&&!item.patientId&&!item.patientDocId&&item.evaluationAppointmentId)return 'evaluation:'+item.evaluationAppointmentId;return String((hasPermanentPatientCode(item.code)?item.code:null)||item.patientId||item.patientDocId||item.cpf||item.rg||item.patient||'').trim().toLowerCase()}
 function patientSearchValues(item){return[item.patient,item.socialName,item.code,item.medicalRecord,item.birthDate,item.birthDate?.split('-').reverse().join('/'),item.phone,item.secondaryPhone,item.commercialPhone,item.additionalPhone,item.contactName,item.contactPhone,item.email,item.email2,item.email3,item.cpf,item.rg,item.cns,item.insuranceCard,item.agreement,item.insuranceDoctor,item.address,item.city].filter(Boolean).map(value=>String(value).toLowerCase())}
 function renderRequestPatientResults(){
- const input=document.querySelector('#requestPatientSearch');const root=document.querySelector('#requestPatientResults');const term=input.value.trim().toLowerCase();const digits=term.replace(/\D/g,'');root.innerHTML='';
+ const input=document.querySelector('#requestPatientSearch');const root=document.querySelector('#requestPatientResults');root.hidden=false;const term=input.value.trim().toLowerCase();const digits=term.replace(/\D/g,'');root.innerHTML='';
  if(!term){root.innerHTML='<p>Digite uma informação para localizar o paciente.</p>';return}
  const found=requestPatientPool.filter(item=>patientSearchValues(item).some(value=>value.includes(term)||(digits&&value.replace(/\D/g,'').includes(digits)))).slice(0,20);
  if(!found.length){root.innerHTML='<p>Nenhum paciente encontrado nos cadastros.</p>';return}
@@ -2386,3 +2387,5 @@ if(location.hash.startsWith('#convite=')){
 
 
 
+
+initializeProfessionalSearch();initializeFloatingLists();
