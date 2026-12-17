@@ -948,3 +948,8 @@ body.individual-session .individual-workspace{width:100%;max-width:none;margin:0
 .agenda-print-options{display:grid;gap:10px;padding:12px 0}.agenda-print-options button{min-height:40px;text-align:left}
 
 .compact-floating-list{overflow-y:auto!important;overflow-x:hidden!important;scrollbar-width:thin;scrollbar-color:#93aab8 #edf3f6}.compact-floating-list::-webkit-scrollbar{width:7px}.compact-floating-list::-webkit-scrollbar-thumb{background:#93aab8;border-radius:6px}
+
+.agenda-print-menu{position:fixed;z-index:10001;inset:auto;margin:0;padding:4px 0;box-sizing:border-box;overflow-y:auto;border:1px solid #bccdd6;border-radius:6px;background:#fff;box-shadow:0 6px 18px #18374933}
+.agenda-print-menu[hidden]{display:none!important}
+.agenda-print-menu button{display:block;width:100%;min-height:32px;padding:7px 11px;border:0;border-bottom:1px solid #e5ebee;border-radius:0;background:#fff;color:#294b5f;text-align:left;font:inherit;font-size:12px}
+.agenda-print-menu button:last-child{border-bottom:0}.agenda-print-menu button:hover,.agenda-print-menu button:focus-visible{background:#e3f0f8}

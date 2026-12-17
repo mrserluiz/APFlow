@@ -741,7 +741,26 @@ document.addEventListener('pointerdown',event=>{
  if(moveSource&&event.target.closest('button,input,select,label,.calendar-days'))return;
  resetAgendaMode();
 });
-document.querySelector('#closeAgendaPrintOptions').addEventListener('click',()=>document.querySelector('#agendaPrintOptionsDialog').close());
+
+const agendaPrintMenu=document.querySelector('#agendaPrintMenu');
+function closeAgendaPrintMenu(){try{agendaPrintMenu.hidePopover?.()}catch{}agendaPrintMenu.hidden=true;document.querySelector('[data-agenda-action="imprimir"]').setAttribute('aria-expanded','false')}
+function positionAgendaPrintMenu(){
+ if(agendaPrintMenu.hidden)return;
+ const button=document.querySelector('[data-agenda-action="imprimir"]'),rect=button.getBoundingClientRect(),width=Math.min(230,window.innerWidth-16);
+ if(!rect.width){closeAgendaPrintMenu();return}
+ agendaPrintMenu.style.width=width+'px';agendaPrintMenu.style.left=Math.max(8,Math.min(rect.left,window.innerWidth-width-8))+'px';agendaPrintMenu.style.top=(rect.bottom+4)+'px';
+ agendaPrintMenu.style.maxHeight=Math.max(40,Math.min(210,window.innerHeight-rect.bottom-12))+'px';
+}
+function toggleAgendaPrintMenu(){
+ if(!agendaPrintMenu.hidden){closeAgendaPrintMenu();return}
+ agendaPrintMenu.hidden=false;positionAgendaPrintMenu();if(agendaPrintMenu.hidden)return;
+ if(agendaPrintMenu.showPopover){agendaPrintMenu.setAttribute('popover','manual');try{agendaPrintMenu.showPopover()}catch{}}
+ document.querySelector('[data-agenda-action="imprimir"]').setAttribute('aria-expanded','true');
+}
+document.addEventListener('pointerdown',event=>{if(!event.target.closest('#agendaPrintMenu,[data-agenda-action="imprimir"]'))closeAgendaPrintMenu()});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!agendaPrintMenu.hidden){event.preventDefault();closeAgendaPrintMenu();document.querySelector('[data-agenda-action="imprimir"]').focus()}});
+document.addEventListener('scroll',positionAgendaPrintMenu,true);window.addEventListener('resize',positionAgendaPrintMenu);
+
 
 function selectedAgendaPatient(){
  if(selectedAgendaAppointment)return {...selectedAgendaAppointment};
@@ -757,7 +776,7 @@ function setAgendaMode(mode){
  document.querySelectorAll('[data-agenda-action]').forEach(button=>{const active=button.dataset.agendaAction===agendaMode;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active))});
  if(applySelection){
   if(mode==='remarcar'&&moveSource?.id===selected.id){renderAgenda();return}
-  void handleSlotClick({dataset:{time:selected.time,column:String(selected.column||1)}},selected);
+  void handleSlotClick({dataset:{time:selected.time,column:String(selected.column||1)}},selected,true);
   return;
  }
  renderAgenda();
@@ -769,7 +788,8 @@ function resetAgendaMode(){
  document.querySelectorAll('[data-agenda-action]').forEach(button=>{const active=button.dataset.agendaAction==='agendar';button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active))});
  renderAgenda();
 }
-async function handleSlotClick(slot,appointment){
+async function handleSlotClick(slot,appointment,fromToolbar=false){
+ if(!fromToolbar&&appointment&&selectedAgendaAppointment?.id===appointment.id&&!moveSource){resetAgendaMode();return}
  if(agendaMode==='remarcar'&&moveSource&&appointment&&moveSource.id===appointment.id){resetAgendaMode();return}
  if(canOpenPatientEvolution(appointment)&&(!agendaMode||(agendaMode==='agendar'&&normalizedRole()!=='admin'))){await showPatientEvolution(appointment);return}
  if(!agendaMode)return;
@@ -1207,7 +1227,7 @@ document.querySelector('#todayButton').addEventListener('click',()=>{selectedDat
 document.querySelector('#agendaProfessional').addEventListener('change',connectAppointments);
 document.querySelectorAll('[data-agenda-action]').forEach(button=>button.addEventListener('click',()=>{
  const action=button.dataset.agendaAction;
- if(action==='imprimir'){document.querySelector('#agendaPrintOptionsDialog').showModal();return}
+ if(action==='imprimir'){toggleAgendaPrintMenu();return}
  if(action==='localizar'){openPatientSearch();return}
  if(action==='cadastro'&&selectedAgendaAppointment){
   const patient={...selectedAgendaAppointment};selectedAgendaAppointment=null;openPatientRecord(patient);resetAgendaMode();return

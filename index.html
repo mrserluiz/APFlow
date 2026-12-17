@@ -17,7 +17,7 @@
   <link rel="apple-touch-icon" href="assets/apflow-app-icon.svg?v=20261112-01">
   <link rel="stylesheet" href="styles.css?v=20261112-01">
   <link rel="stylesheet" href="login.css?v=20261111-01">
-  <link rel="stylesheet" href="app-pages.css?v=20261217-12">
+  <link rel="stylesheet" href="app-pages.css?v=20261217-13">
   <link rel="stylesheet" href="icons.css">
 <style>
 .report-metric-search{position:relative;min-width:0}
@@ -27,7 +27,7 @@
 #clinicalStartDialog .dialog-actions{flex-wrap:wrap}
 </style>
 <style>#clinicalReportForm :is(textarea[name="hd"],textarea[name="clinicalItem"],textarea[name="evolution"]):focus::placeholder{opacity:0}</style>
-  <link rel="stylesheet" href="patient-evolution.css?v=20261217-12">
+  <link rel="stylesheet" href="patient-evolution.css?v=20261217-13">
 </head>
 <body>
   <header class="app-header">
@@ -74,7 +74,7 @@
       <div class="workspace-head"><div><p class="eyebrow">ATENDIMENTOS</p><h1>Agendas</h1><div class="head-date-row"><p data-selected-date></p><button class="header-filter" type="button">⌕ Filtro</button></div></div></div>
       <div class="agenda-sticky-controls">
       <nav class="agenda-actions" aria-label="Ações da agenda">
-        <button data-agenda-action="agendar"><span class="ui-icon icon-agendar"></span>Agendar</button><button data-agenda-action="desmarcar"><span class="ui-icon icon-desmarcar"></span>Desmarcar</button><button data-agenda-action="remarcar"><span class="ui-icon icon-remarcar"></span>Remarcar</button><button data-agenda-action="encaixar"><span class="ui-icon icon-encaixar"></span>Encaixar</button><button data-agenda-action="confirmar"><span class="ui-icon icon-confirmar"></span>Confirmar</button><button data-agenda-action="travar"><span class="ui-icon icon-travar"></span>Travar</button><button data-agenda-action="destravar"><span class="ui-icon icon-destravar"></span>Destravar</button><button data-agenda-action="travar-dia"><span class="ui-icon icon-travar-dia"></span>Travar dia</button><button data-agenda-action="cadastro"><span class="ui-icon icon-cadastro"></span>Cadastro</button><button data-agenda-action="localizar"><span class="ui-icon icon-localizar"></span>Localizar</button><button data-agenda-action="visualizacao"><span class="ui-icon icon-visualizacao"></span>Visualização</button><button data-agenda-action="cobranca"><span class="ui-icon icon-cobranca"></span>Cobrança</button><button data-agenda-action="imprimir"><span class="ui-icon icon-imprimir"></span>Imprimir</button>
+        <button data-agenda-action="agendar"><span class="ui-icon icon-agendar"></span>Agendar</button><button data-agenda-action="desmarcar"><span class="ui-icon icon-desmarcar"></span>Desmarcar</button><button data-agenda-action="remarcar"><span class="ui-icon icon-remarcar"></span>Remarcar</button><button data-agenda-action="encaixar"><span class="ui-icon icon-encaixar"></span>Encaixar</button><button data-agenda-action="confirmar"><span class="ui-icon icon-confirmar"></span>Confirmar</button><button data-agenda-action="travar"><span class="ui-icon icon-travar"></span>Travar</button><button data-agenda-action="destravar"><span class="ui-icon icon-destravar"></span>Destravar</button><button data-agenda-action="travar-dia"><span class="ui-icon icon-travar-dia"></span>Travar dia</button><button data-agenda-action="cadastro"><span class="ui-icon icon-cadastro"></span>Cadastro</button><button data-agenda-action="localizar"><span class="ui-icon icon-localizar"></span>Localizar</button><button data-agenda-action="visualizacao"><span class="ui-icon icon-visualizacao"></span>Visualização</button><button data-agenda-action="cobranca"><span class="ui-icon icon-cobranca"></span>Cobrança</button><button data-agenda-action="imprimir" type="button" aria-controls="agendaPrintMenu" aria-expanded="false"><span class="ui-icon icon-imprimir"></span>Imprimir</button>
       </nav>
       <div class="agenda-toolbar"><button class="secondary" id="todayButton">Hoje</button><select id="agendaProfessional" aria-label="Profissional da agenda"><option value="">Todos os profissionais</option></select></div>
       </div>
@@ -393,11 +393,12 @@
   </dialog>
 
 
-  <dialog id="agendaPrintOptionsDialog" class="schedule-action-dialog">
-    <div class="dialog-head"><h2>Imprimir</h2><button id="closeAgendaPrintOptions" class="icon-button" type="button" aria-label="Fechar">×</button></div>
-    <p>Formulários em preparação.</p>
-    <div class="agenda-print-options"><button class="secondary" type="button" aria-disabled="true">Ficha de cadastro</button><button class="secondary" type="button" aria-disabled="true">Agenda do dia</button><button class="secondary" type="button" aria-disabled="true">Formulários adicionais</button><button class="secondary" type="button" aria-disabled="true" aria-label="Mais formulários futuramente">＋</button></div>
-  </dialog>
+  <div id="agendaPrintMenu" class="agenda-print-menu" role="group" aria-label="Formulários para impressão" hidden>
+    <button type="button" aria-disabled="true">Ficha de cadastro</button>
+    <button type="button" aria-disabled="true">Agenda do dia</button>
+    <button type="button" aria-disabled="true">Formulários adicionais</button>
+    <button type="button" aria-disabled="true" aria-label="Mais formulários futuramente">＋</button>
+  </div>
   <dialog id="appointmentHistoryDialog" class="appointment-history-dialog">
     <div class="appointment-history-panel">
       <div class="dialog-head"><div><p class="eyebrow">VISUALIZAÇÃO DO PACIENTE</p><h2 id="historyPatientTitle">Paciente</h2><span id="historyPatientMeta" class="history-patient-meta"></span></div><button class="icon-button" type="button" id="closeAppointmentHistory" aria-label="Fechar">×</button></div>
@@ -723,7 +724,7 @@
       </div>
     </div>
   </section>
-  <script type="module" src="script.js?v=20261217-12"></script>
+  <script type="module" src="script.js?v=20261217-13"></script>
 <!-- publicação: calendário sem semana excedente 2026-11-10-04 -->
 <datalist id="reportProfessionalOptions"></datalist>
 </body>
