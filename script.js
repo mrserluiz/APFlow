@@ -793,7 +793,7 @@ function syncAppointmentPatientMode(){
  const form=appointmentForm.elements;form.patientSearch.required=!allowed;
  const label=document.querySelector('#appointmentPatientSearchLabel');if(label)label.textContent=allowed?'Localizar paciente (opcional)':'Localizar paciente *';
  form.patient.readOnly=!provisional;form.patient.placeholder=provisional?'Digite o nome para reservar a avaliação':'';
- form.birthDate.readOnly=!provisional;form.agreement.readOnly=!provisional;form.agreement.required=!provisional;
+ form.birthDate.readOnly=!provisional;form.agreement.readOnly=false;form.agreement.required=true;form.agreement.placeholder='Informe o convênio ou Particular';
  if(provisional){form.code.value='0';form.patientId.value='';if(!form.treatment.value)form.treatment.value='Avaliação'}
  return provisional;
 }
@@ -812,7 +812,7 @@ function fillAppointmentPatient(patient){
  appointmentForm.elements.code.value=String(patient.code??'');
  appointmentForm.elements.patient.value=patient.patient||'';
  appointmentForm.elements.birthDate.value=appointmentBirthDate(patient.birthDate);
- appointmentForm.elements.agreement.value=patient.agreement||'Particular';
+ appointmentForm.elements.agreement.value=patient.agreement||'';
  appointmentPatientResults.replaceChildren();appointmentPatientResults.hidden=true;
  syncAppointmentPatientMode();
  const status=document.querySelector('#appointmentPatientStatus');status.textContent='Paciente selecionado. Código e dados preenchidos pelo cadastro.';status.className='appointment-patient-status full found';
@@ -1286,12 +1286,14 @@ appointmentForm.addEventListener('submit',async event=>{
  if(!appointmentForm.elements.appointmentId.value&&therapists.some(p=>p.active===false&&p.name===document.querySelector('#agendaProfessional').value)){showToast('Reative o profissional para criar novos agendamentos.');return;}
  const allowsProvisional=appointmentAllowsProvisional();
  if(!appointmentSelectedPatient&&!allowsProvisional){const found=await findAppointmentPatient();if(!found){showToast('Pesquise e selecione um paciente cadastrado antes de salvar.','warning');appointmentForm.elements.patientSearch.focus();return}}
+ const bookingAgreement=String(appointmentForm.elements.agreement.value||'').trim();
+ if(['','nao informado','nao definido','selecione','selecione o convenio'].includes(normalizeTreatmentSearch(bookingAgreement))){showToast('Defina o convênio do paciente antes de salvar. Para atendimento sem convênio, informe Particular.','warning');appointmentForm.elements.agreement.focus();return}
  const provisional=allowsProvisional&&!selectedAppointmentPatientRegistered();
  if(provisional&&!appointmentForm.elements.patient.value.trim()){showToast('Informe o nome do paciente para reservar a avaliação.','warning');appointmentForm.elements.patient.focus();return}
  if(provisional){clearTimeout(appointmentCodeTimer);appointmentPatientSearchVersion++}
 
  const data=new FormData(appointmentForm);const id=data.get('appointmentId');const previous=appointments.find(item=>item.id===id);
- const payload={professional:document.querySelector('#agendaProfessional').value,date:dateKey(selectedDate),time:data.get('time'),column:Number(data.get('column')),patient:data.get('patient').trim(),patientId:provisional?'':data.get('patientId')||appointmentSelectedPatient?.patientDocId||appointmentSelectedPatient?.id||'',code:provisional?'0':data.get('code').trim(),provisionalPatient:provisional,birthDate:provisional?birthDateToIso(data.get('birthDate'))||'':appointmentSelectedPatient?.birthDate||'',agreement:data.get('agreement')||(provisional?'Não informado':'Particular'),treatment:data.get('treatment').trim(),billed:previous?.billed===true,present:previous?.present===true,fit:appointmentContext==='encaixar'||previous?.fit===true,updatedAt:serverTimestamp()};
+ const payload={professional:document.querySelector('#agendaProfessional').value,date:dateKey(selectedDate),time:data.get('time'),column:Number(data.get('column')),patient:data.get('patient').trim(),patientId:provisional?'':data.get('patientId')||appointmentSelectedPatient?.patientDocId||appointmentSelectedPatient?.id||'',code:provisional?'0':data.get('code').trim(),provisionalPatient:provisional,birthDate:provisional?birthDateToIso(data.get('birthDate'))||'':appointmentSelectedPatient?.birthDate||'',agreement:bookingAgreement,treatment:data.get('treatment').trim(),billed:previous?.billed===true,present:previous?.present===true,fit:appointmentContext==='encaixar'||previous?.fit===true,updatedAt:serverTimestamp()};
  Object.assign(payload,appointmentPatientMetadata(appointmentSelectedPatient||{},previous||{}));
  const button=appointmentForm.querySelector('[type="submit"]');button.disabled=true;
  try{if(id)await updateDoc(doc(db,'agendamentos',id),payload);else await addDoc(collection(db,'agendamentos'),{...payload,createdAt:serverTimestamp()});appointmentDialog.close();showToast(appointmentContext==='encaixar'?'Encaixe salvo.':'Agendamento salvo.');resetAgendaMode()}
