@@ -914,3 +914,10 @@ body.individual-session .individual-workspace{width:100%;max-width:none;margin:0
 .evaluation-period-tabs button:disabled{opacity:.45;cursor:default}.evaluation-period-tabs button:focus-visible{outline:3px solid #78bce5;outline-offset:2px}
 
 #appointmentForm .appointment-patient-grid input[name="patient"]:not([readonly]),#appointmentForm .appointment-patient-grid input[name="birthDate"]:not([readonly]),#appointmentForm .appointment-patient-grid input[name="agreement"]:not([readonly]){background:#fff;color:#233d4a}
+
+.evaluation-agenda-table caption{position:sticky;top:0;z-index:4;background:#edf4f8;box-shadow:0 1px 0 #c7d5df}
+.evaluation-agenda-table th{top:var(--evaluation-caption-height,48px);z-index:3}
+.evaluation-agenda-table .evaluation-occupied .evaluation-patient{color:#233d4a}
+.evaluation-patient-name,.evaluation-agenda-table .evaluation-occupied .evaluation-patient.evaluation-patient-name{color:#8a2590!important}
+
+.evaluation-list-scroll{overscroll-behavior:contain}

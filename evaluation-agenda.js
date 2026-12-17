@@ -1,3 +1,5 @@
+import {isEvaluationPatient} from './evaluation-patients.js?v=20261217-06';
+import {rememberEvaluationPosition,restoreEvaluationPosition,evaluationPositionKey,evaluationPeriodPreference} from './evaluation-position.js?v=20261217-06';
 import {agendaTimes,isEvaluationAgenda} from './agenda-settings.js?v=20261217-04';
 export {isEvaluationAgenda};
 export const evaluationAgendaTimes=agendaTimes;
@@ -15,16 +17,16 @@ export function renderEvaluationAgenda(root,records,day,profile={},options={}){
  const agendaKey=profile.professionalName||profile.name||profile.id||'agenda';
  let preferences=selectedEvaluationPeriods.get(root);if(!preferences){preferences=new Map();selectedEvaluationPeriods.set(root,preferences)}
  const available={manha:times.some(time=>time<'12:00'),tarde:times.some(time=>time>='12:00')};
- let selected=preferences.get(agendaKey);if(!selected||!available[selected])selected=available.manha?'manha':'tarde';preferences.set(agendaKey,selected);
+ const preferenceKey=JSON.stringify([options.storageNamespace||'session',agendaKey]);let selected=preferences.get(preferenceKey)||evaluationPeriodPreference(options.storageNamespace,agendaKey);if(!selected||!available[selected])selected=available.manha?'manha':'tarde';preferences.set(preferenceKey,selected);
  const tabs=document.createElement('div');tabs.className='evaluation-period-tabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Período da agenda');
- const periodButtons={};for(const [period,label] of [['manha','Manhã'],['tarde','Tarde']]){const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=label;button.disabled=!available[period];button.onclick=()=>{selected=period;preferences.set(agendaKey,period);applyPeriod();wrapper.scrollTop=0};periodButtons[period]=button;tabs.append(button)}
+ const periodButtons={};for(const [period,label] of [['manha','Manhã'],['tarde','Tarde']]){const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=label;button.disabled=!available[period];button.onclick=()=>{rememberEvaluationPosition(wrapper);selected=period;preferences.set(preferenceKey,period);evaluationPeriodPreference(options.storageNamespace,agendaKey,period);applyPeriod();restoreEvaluationPosition(wrapper)};periodButtons[period]=button;tabs.append(button)}
  const wrapper=document.createElement('div');wrapper.className='evaluation-list-scroll';wrapper.setAttribute('role','region');wrapper.setAttribute('aria-label','Agenda de avaliação em listagem');wrapper.tabIndex=0;
  const table=document.createElement('table');table.className='evaluation-agenda-table';const caption=document.createElement('caption');caption.textContent=(isEvaluationAgenda(profile)?'Avaliação':profile.professionalName||profile.name||'Agenda')+' — '+displayDate(day);table.append(caption);
  const head=document.createElement('thead'),header=document.createElement('tr');for(const label of ['Hora','Nome do paciente','Presença','Cobrança','Convênio',isEvaluationAgenda(profile)?'Tipo de avaliação':'Tipo de atendimento','Última visita','Nº prontuário']){const th=document.createElement('th');th.scope='col';th.textContent=label;header.append(th)}head.append(header);table.append(head);
  const body=document.createElement('tbody');
  for(const time of times){const appointments=active.filter(item=>item.time===time).sort((a,b)=>(Number(a.column)||1)-(Number(b.column)||1)||String(a.id).localeCompare(String(b.id)));if(!appointments.length)appointments.push(null);
   for(const item of appointments){const row=document.createElement('tr'),column=Number(item?.column)||1;row.dataset.time=time;row.dataset.column=String(column);row.classList.toggle('evaluation-locked',item?.locked===true);row.classList.toggle('evaluation-occupied',Boolean(item?.patient));
-   cell(row,time,'evaluation-time');cell(row,item?.locked?'🔒 HORÁRIO TRAVADO':item?.patient||'Horário livre','evaluation-patient');
+   cell(row,time,'evaluation-time');const nameCell=cell(row,item?.locked?'🔒 HORÁRIO TRAVADO':item?.patient||'Horário livre','evaluation-patient');if(item?.patient&&(isEvaluationAgenda(profile)||isEvaluationPatient(item,options.evaluationPatients||[])))nameCell.classList.add('evaluation-patient-name');
    const presence=cell(row,item?.patient&&item.present?'✅':'','evaluation-status');presence.setAttribute('aria-label',item?.patient?(item.present?'Presença confirmada':'Presença não confirmada'):'');
    const billed=cell(row,item?.patient&&item.billed?'💼':'','evaluation-status');billed.setAttribute('aria-label',item?.patient?(item.billed?'Atendimento cobrado':'Atendimento não cobrado'):'');
    cell(row,item?.agreement||'');cell(row,item?.treatment||'');cell(row,item?.patient?displayDate(item.lastVisit):'');const record=cell(row,item?.patient?(item.medicalRecord||((item.provisionalPatient||(!item.patientId&&/^0+$/.test(String(item.code||''))))?'0':'—')):'');if(item?.code)record.title='Código do paciente: '+item.code;
@@ -33,9 +35,16 @@ export function renderEvaluationAgenda(root,records,day,profile={},options={}){
   }
  }
  function applyPeriod(){
+  wrapper.dataset.positionKey=evaluationPositionKey(options.storageNamespace,agendaKey,day,selected);
   for(const [period,button] of Object.entries(periodButtons)){button.setAttribute('aria-pressed',String(period===selected));button.classList.toggle('active',period===selected)}
   for(const row of body.children)row.hidden=(row.dataset.time<'12:00'?'manha':'tarde')!==selected;
   caption.textContent=(isEvaluationAgenda(profile)?'Avaliação':profile.professionalName||profile.name||'Agenda')+' — '+displayDate(day)+' — '+(selected==='manha'?'Manhã':'Tarde');
  }
- applyPeriod();table.append(body);wrapper.append(table);root.append(tabs,wrapper);return wrapper;
+ applyPeriod();table.append(body);wrapper.append(table);root.append(tabs,wrapper);
+ wrapper.addEventListener('scroll',()=>rememberEvaluationPosition(wrapper),{passive:true});
+ const measureHeader=()=>{const height=caption.getBoundingClientRect().height;if(height>0)wrapper.style.setProperty('--evaluation-caption-height',height+'px')};measureHeader();restoreEvaluationPosition(wrapper);
+ if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>{if(wrapper.isConnected){measureHeader();restoreEvaluationPosition(wrapper)}});
+ if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(measureHeader);observer.observe(caption);wrapper.addEventListener('evaluation-dispose',()=>observer.disconnect(),{once:true})}
+ return wrapper;
 }
+

@@ -7,7 +7,7 @@ const start=source.indexOf('let appointmentSelectedPatient=null;');
 const end=source.indexOf('function openAppointment(',start);
 const body=source.slice(start,end);
 function element(){
- return {value:'',hidden:false,children:[],classList:{add(){}},append(...items){this.children.push(...items)},replaceChildren(...items){this.children=items},addEventListener(name,fn){this[name]=fn},focus(){},querySelector(){return this.children[0]}};
+ return {value:'',hidden:false,children:[],classList:{add(){},remove(){}},append(...items){this.children.push(...items)},replaceChildren(...items){this.children=items},addEventListener(name,fn){this[name]=fn},focus(){},querySelector(){return this.children[0]}};
 }
 function setup(loader){
  const form={elements:Object.fromEntries(['code','patient','birthDate','agreement','patientId','patientSearch','treatment'].map(name=>[name,element()]))};

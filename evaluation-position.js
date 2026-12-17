@@ -1,0 +1,9 @@
+const positions=new Map();
+function storage(){try{return typeof localStorage!=='undefined'?localStorage:null}catch{return null}}
+function read(key){if(positions.has(key))return positions.get(key);try{const parsed=JSON.parse(storage()?.getItem(key)||'null');if(parsed&&Number.isFinite(parsed.top)&&Number.isFinite(parsed.left))return parsed}catch{}return {top:0,left:0}}
+function visible(wrapper){return wrapper.isConnected&&(!wrapper.getClientRects||wrapper.getClientRects().length>0)}
+export function rememberEvaluationPosition(root){const wrappers=root?.matches?.('.evaluation-list-scroll')?[root]:[...(root?.querySelectorAll?.('.evaluation-list-scroll')||[])];for(const wrapper of wrappers){const key=wrapper.dataset.positionKey;if(!key||!visible(wrapper))continue;const position={top:wrapper.scrollTop,left:wrapper.scrollLeft};positions.set(key,position);try{storage()?.setItem(key,JSON.stringify(position))}catch{}}}
+export function restoreEvaluationPosition(root){const wrappers=root?.matches?.('.evaluation-list-scroll')?[root]:[...(root?.querySelectorAll?.('.evaluation-list-scroll')||[])];for(const wrapper of wrappers){const key=wrapper.dataset.positionKey;if(!key)continue;const position=read(key);wrapper.scrollTop=Math.max(0,position.top);wrapper.scrollLeft=Math.max(0,position.left)}}
+export function disposeEvaluationLists(root){rememberEvaluationPosition(root);for(const wrapper of root?.querySelectorAll?.('.evaluation-list-scroll')||[])wrapper.dispatchEvent(new wrapper.ownerDocument.defaultView.Event('evaluation-dispose'))}
+export function evaluationPositionKey(namespace,agenda,day,period){return 'apflow.agendaPosition.v1.'+JSON.stringify([namespace||'session',agenda,day,period])}
+export function evaluationPeriodPreference(namespace,agenda,value){const key='apflow.agendaPeriod.v1.'+JSON.stringify([namespace||'session',agenda]);if(value){try{storage()?.setItem(key,value)}catch{}return value}try{return storage()?.getItem(key)}catch{return null}}

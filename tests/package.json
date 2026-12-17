@@ -15,7 +15,8 @@
     "test:evaluation": "node evaluation-agenda.test.mjs && node evaluation-periods.test.mjs",
     "test:agenda-settings": "node agenda-settings.test.mjs && node agenda-config-sync.test.mjs",
     "test:agenda-config-rules": "firebase emulators:exec --config ../firebase.evolution-test.json --project demo-apflow-config --only firestore \"node agenda-config-rules.test.mjs\"",
-    "test:provisional-evaluation": "node provisional-evaluation.test.cjs"
+    "test:provisional-evaluation": "node provisional-evaluation.test.cjs",
+    "test:evaluation-navigation": "node evaluation-patients.test.mjs && node evaluation-search.test.mjs && node evaluation-index-scope.test.mjs && node evaluation-scroll.test.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "6.0.0",
