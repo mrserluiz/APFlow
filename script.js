@@ -1,4 +1,4 @@
-import {initializeFloatingLists,initializeProfessionalSearch} from './floating-lists.js?v=20261217-10';
+import {initializeFloatingLists,initializeProfessionalSearch} from './floating-lists.js?v=20261217-11';
 import {mergeEvaluationPatients,isEvaluationPatient,markEvaluationPatient,evaluationPatientLabel,evaluationIdentityKeys} from './evaluation-patients.js?v=20261217-06';
 import {rememberEvaluationPosition,restoreEvaluationPosition,disposeEvaluationLists} from './evaluation-position.js?v=20261217-06';
 import { agendaConfiguration, agendaTimes, agendaSlotGroups, isListAgenda, openAgendaSettings, agendaProfilePatch } from './agenda-settings.js?v=20261217-06';
@@ -720,6 +720,29 @@ function renderTherapists(){
 }
 function switchPage(view,persist=true){rememberEvaluationPosition(document);const available=[...document.querySelectorAll('.tool[data-view]')].filter(item=>!item.hidden).map(item=>item.dataset.view);const target=available.includes(view)?view:'inicio';document.querySelectorAll('.tool[data-view]').forEach(item=>item.classList.toggle('active',item.dataset.view===target));document.querySelectorAll('.page-view').forEach(page=>page.hidden=page.dataset.page!==target);if(target==='agendas')restoreEvaluationPosition(document);if(persist)localStorage.setItem('apflow.activePage',target)}
 function openProfessionalAgenda(name){switchPage('agendas');const agenda=document.querySelector('#agendaProfessional');agenda.value=name;connectAppointments();showToast(`Agenda de ${name}`)}
+
+
+async function commitSchedulePatientAction(action){
+ await runTransaction(db,async tx=>{
+  const ref=doc(db,'agendamentos',action.appointment.id),snapshot=await tx.get(ref),current=snapshot.data();
+  if(!snapshot.exists()||current.cancelled||current.date!==action.appointment.date||current.time!==action.appointment.time||current.professional!==action.appointment.professional)throw new Error('O agendamento mudou. Selecione o paciente novamente.');
+  if(action.type==='confirmar'){
+   if(current.date!==attendanceDayKey())throw new Error('A presença deve ser confirmada no dia do atendimento.');
+   if(current.present)return;
+   tx.update(ref,{present:true,presentDate:attendanceDayKey(),presentAt:serverTimestamp(),presentBy:auth.currentUser.uid,updatedAt:serverTimestamp()});
+  }else if(action.type==='desmarcar')tx.update(ref,{cancelled:true,cancelledAt:serverTimestamp(),cancelledBy:auth.currentUser.uid,updatedAt:serverTimestamp()});
+ });
+}
+
+function attendanceDayKey(){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());return ['year','month','day'].map(type=>parts.find(part=>part.type===type).value).join('-')}
+document.addEventListener('pointerdown',event=>{
+ if(!selectedAgendaAppointment&&!moveSource)return;
+ if(event.target.closest('dialog,[data-agenda-action],.appointment-slot.occupied,.evaluation-occupied'))return;
+ if(moveSource&&event.target.closest('button,input,select,label,.calendar-days'))return;
+ resetAgendaMode();
+});
+document.querySelector('#closeAgendaPrintOptions').addEventListener('click',()=>document.querySelector('#agendaPrintOptionsDialog').close());
+
 function setAgendaMode(mode){
  if((mode==='travar'||mode==='destravar')&&agendaMode===mode){resetAgendaMode();showToast('Modo Agendar reativado.');return}
  agendaMode=mode;if(agendaMode!=='remarcar')moveSource=null;
@@ -729,11 +752,12 @@ function setAgendaMode(mode){
  if(agendaMode)showToast(instructions[agendaMode]||'Selecione uma célula da agenda.');
 }
 function resetAgendaMode(){
- agendaMode='agendar';moveSource=null;
+ agendaMode='agendar';moveSource=null;selectedAgendaAppointment=null;
  document.querySelectorAll('[data-agenda-action]').forEach(button=>{const active=button.dataset.agendaAction==='agendar';button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active))});
  renderAgenda();
 }
 async function handleSlotClick(slot,appointment){
+ if(agendaMode==='remarcar'&&moveSource?.id===appointment?.id){resetAgendaMode();return}
  if(canOpenPatientEvolution(appointment)&&(!agendaMode||(agendaMode==='agendar'&&normalizedRole()!=='admin'))){await showPatientEvolution(appointment);return}
  if(!agendaMode)return;
  if(appointment?.locked){
@@ -744,7 +768,8 @@ async function handleSlotClick(slot,appointment){
  if(agendaMode==='agendar'||agendaMode==='encaixar'){
   if(appointment){
    if(agendaMode==='encaixar'){showToast('Selecione uma célula vazia.');return}
-   selectedAgendaAppointment={...appointment};renderAgenda();showToast('Paciente selecionado. Agora clique em Cadastro para abrir a ficha completa.');return
+   if(selectedAgendaAppointment?.id===appointment.id){selectedAgendaAppointment=null;renderAgenda();return}
+   selectedAgendaAppointment={...appointment};renderAgenda();showToast('Paciente selecionado. Escolha uma ação na barra da agenda.');return
   }
   selectedAgendaAppointment=null;openAppointment(slot,null,agendaMode);return;
  }
@@ -754,6 +779,7 @@ async function handleSlotClick(slot,appointment){
  }
  if(agendaMode==='confirmar'){
   if(!appointment){showToast('Selecione um paciente agendado.');return}
+  if(appointment.date!==attendanceDayKey()){showToast('A presença deve ser confirmada no dia do atendimento.');return}
   if(appointment.present){showToast('O paciente já está marcado como presente.');return}
   pendingScheduleAction={type:'confirmar',appointment};document.querySelector('#scheduleActionTitle').textContent='Confirmar presença';document.querySelector('#schedulePatientSummary').innerHTML=`<strong>${appointment.patient}</strong><span>${slot.dataset.time.replace(':','h')} • ${appointment.agreement||'Sem convênio'}</span><small>Nº ${appointment.code||'—'} • ${appointment.treatment||'Sem tratamento informado'}</small>`;document.querySelector('#scheduleActionMessage').textContent='Tem certeza de que este paciente está no local?';document.querySelector('#confirmScheduleAction').textContent='Confirmar presença';document.querySelector('#scheduleActionDialog').dataset.action='confirmar';document.querySelector('#scheduleActionDialog').showModal();return;
  }
@@ -780,7 +806,19 @@ async function handleSlotClick(slot,appointment){
    moveSource={...appointment};renderAgenda();showToast('Agora selecione uma célula vazia em qualquer agenda.');return;
   }
   if(appointment){showToast('O novo destino precisa ser uma célula vazia.');return}
-  try{await updateDoc(doc(db,'agendamentos',moveSource.id),{professional:document.querySelector('#agendaProfessional').value,date:dateKey(selectedDate),time:slot.dataset.time,column:Number(slot.dataset.column),updatedAt:serverTimestamp()});showToast('Paciente remarcado com sucesso.');resetAgendaMode();connectAppointments()}catch(error){console.error(error);showToast('Não foi possível remarcar o paciente.')}
+  try{
+   const source={...moveSource},professional=document.querySelector('#agendaProfessional').value,date=dateKey(selectedDate),time=slot.dataset.time,column=Number(slot.dataset.column);
+   const profile=therapists.find(item=>item.name===professional)||{name:professional};
+   if(!source.patientId&&!source.patientDocId&&!hasPermanentPatientCode(source.code)&&!isEvaluationAgenda(profile)){showToast('Conclua o cadastro do paciente antes de transferir para outra categoria.');return}
+   const occupied=await getDocs(query(collection(db,'agendamentos'),where('date','==',date)));
+   if(occupied.docs.some(item=>{const data=item.data();return item.id!==source.id&&professionalStoredNames(professional).includes(data.professional)&&data.time===time&&Number(data.column)===column&&!data.cancelled&&(data.patient||data.locked===true)})){showToast('Este horário foi ocupado. Escolha outra célula livre.');return}
+   await runTransaction(db,async tx=>{
+    const ref=doc(db,'agendamentos',source.id),snapshot=await tx.get(ref),current=snapshot.data();
+    if(!snapshot.exists()||current.cancelled||current.present||current.date!==source.date||current.time!==source.time||current.professional!==source.professional)throw new Error('O agendamento de origem mudou. Selecione novamente.');
+    tx.update(ref,{professional,date,time,column,rescheduleHistory:[...(current.rescheduleHistory||[]),{date:current.date,time:current.time,column:current.column,professional:current.professional,movedAt:new Date().toISOString(),movedBy:auth.currentUser.uid}],updatedAt:serverTimestamp()});
+   });showToast('Paciente remarcado com sucesso.');resetAgendaMode();connectAppointments()
+  }catch(error){console.error(error);showToast(error.message||'Não foi possível remarcar o paciente.')}
+
  }
 }
 function createAgendaSlot(time,column,appointment,emptyLabel){
@@ -798,6 +836,7 @@ function renderAgenda(){
  if(isListAgenda(professional||{name:selectedName})){
   root.classList.add('evaluation-agenda-root');
   renderEvaluationAgenda(root,appointments,dateKey(selectedDate),professional,{storageNamespace:auth.currentUser?.uid||'staff',evaluationPatients:evaluationPatientRecords,onActivate:(time,column,item,row)=>handleSlotClick(row,item),onDoubleActivate:(time,column,item,row)=>{if(item?.locked)return;if(item){if(!canOpenPatientEvolution(item))openPatientRecord(item)}else openAppointment(row,null,'agendar')}});
+  root.querySelectorAll('tbody tr').forEach(row=>{const item=appointments.find(item=>item.date===dateKey(selectedDate)&&item.time===row.dataset.time&&Number(item.column||1)===Number(row.dataset.column||1)&&!item.cancelled);row.classList.toggle('selected-patient',Boolean(item&&item.id===selectedAgendaAppointment?.id));row.classList.toggle('move-source',Boolean(item&&item.id===moveSource?.id))});
   return;
  }
  const allowedPeriods=professional?.scheduleGroup?.includes('Manhã')?['manha']:professional?.scheduleGroup?.includes('Tarde')?['tarde']:['manha','tarde'];
@@ -1155,7 +1194,7 @@ document.querySelector('#todayButton').addEventListener('click',()=>{selectedDat
 document.querySelector('#agendaProfessional').addEventListener('change',connectAppointments);
 document.querySelectorAll('[data-agenda-action]').forEach(button=>button.addEventListener('click',()=>{
  const action=button.dataset.agendaAction;
- if(action==='imprimir'){showToast('A impressão da ficha do paciente será adicionada futuramente.');return}
+ if(action==='imprimir'){document.querySelector('#agendaPrintOptionsDialog').showModal();return}
  if(action==='localizar'){openPatientSearch();return}
  if(action==='cadastro'&&selectedAgendaAppointment){
   const patient={...selectedAgendaAppointment};selectedAgendaAppointment=null;openPatientRecord(patient);resetAgendaMode();return
@@ -1166,7 +1205,10 @@ document.querySelectorAll('[data-agenda-action]').forEach(button=>button.addEven
  }
  if(['agendar','desmarcar','remarcar','encaixar','confirmar','travar','destravar','cadastro','visualizacao','cobranca'].includes(action)){
   if(!document.querySelector('#agendaProfessional').value){showToast('Selecione primeiro um profissional.');return}
-  setAgendaMode(action);return
+  const selected=selectedAgendaAppointment?{...selectedAgendaAppointment}:null;
+  setAgendaMode(action);
+  if(selected&&['desmarcar','remarcar','confirmar','visualizacao','cobranca'].includes(action))void handleSlotClick({dataset:{time:selected.time,column:String(selected.column||1)}},selected);
+  return
  }
  showToast(button.textContent.trim()+': função em preparação.')
 }));
@@ -1271,21 +1313,23 @@ function appointmentMoment(item){return new Date(`${item.date||'1970-01-01'}T${i
 function formatAppointmentDate(item){const date=new Date(`${item.date||'1970-01-01'}T12:00:00`);return new Intl.DateTimeFormat('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}).format(date)}
 function appendHistoryItems(root,items,emptyMessage){
  root.innerHTML='';if(!items.length){const empty=document.createElement('p');empty.className='history-empty';empty.textContent=emptyMessage;root.append(empty);return}
- items.forEach(item=>{const card=document.createElement('article');card.className='history-item';const main=document.createElement('div');const title=document.createElement('strong');title.textContent=`${formatAppointmentDate(item)} às ${String(item.time||'--:--').replace(':','h')}`;const detail=document.createElement('span');detail.textContent=`${item.professional||'Profissional não informado'} • ${item.treatment||'Tratamento não informado'}`;main.append(title,detail);const status=document.createElement('small');status.className=item.cancelled?'cancelled':item.present?'present':'scheduled';status.textContent=item.cancelled?'Cancelado':item.present?'Compareceu':'Agendado';card.append(main,status);root.append(card)})
+ items.forEach(item=>{const card=document.createElement('article');card.className='history-item';const main=document.createElement('div');const title=document.createElement('strong');title.textContent=`${formatAppointmentDate(item)} às ${String(item.time||'--:--').replace(':','h')}`;const detail=document.createElement('span');detail.textContent=`${item.professional||'Profissional não informado'} • ${item.treatment||'Tratamento não informado'}`;main.append(title,detail);const status=document.createElement('small');status.className=item.cancelled?'cancelled':item.present?'present':'scheduled';status.textContent=item.rescheduled?'Remarcado':item.cancelled?'Cancelado':item.present?'Compareceu':item.date<attendanceDayKey()?'Sem confirmação de presença':'Agendado — presença não confirmada';card.append(main,status);root.append(card)})
 }
 async function openAppointmentHistory(record){
  const patient=patientData(record);const dialog=document.querySelector('#appointmentHistoryDialog');document.querySelector('#historyPatientTitle').textContent=patient.patient||'Paciente';document.querySelector('#historyPatientMeta').textContent=`Código: ${patient.code||'não informado'}`;
  ['historyPast','historyMissed','historyFuture'].forEach(id=>document.querySelector('#'+id).innerHTML='<p class="history-empty">Carregando...</p>');dialog.showModal();
  try{
-  const searches=[];const provisional=!patient.patientId&&!patient.patientDocId&&/^0+$/.test(String(patient.code||''));if(hasPermanentPatientCode(patient.code))searches.push(getDocs(query(collection(db,'agendamentos'),where('code','==',String(patient.code)))));
-  if(patient.patient&&!provisional)searches.push(getDocs(query(collection(db,'agendamentos'),where('patient','==',patient.patient))));
-  const snapshots=await Promise.all(searches);const records=new Map();if(provisional&&record.id)records.set(record.id,{...record});snapshots.forEach(snapshot=>snapshot.docs.forEach(item=>records.set(item.id,{id:item.id,...item.data()})));
-  const now=new Date();const all=[...records.values()].filter(item=>!item.locked).sort((a,b)=>appointmentMoment(b)-appointmentMoment(a));
-  const missed=all.filter(item=>appointmentMoment(item)<now&&!item.present&&!item.cancelled);
-  const past=all.filter(item=>appointmentMoment(item)<now&&!missed.includes(item));
-  const future=all.filter(item=>appointmentMoment(item)>=now&&!item.cancelled).sort((a,b)=>appointmentMoment(a)-appointmentMoment(b));
+  const searches=[],patientId=patient.patientDocId||patient.patientId||'',code=String(patient.code||'').trim();
+  if(patientId)searches.push(getDocs(query(collection(db,'agendamentos'),where('patientId','==',patientId))));
+  if(hasPermanentPatientCode(code))searches.push(getDocs(query(collection(db,'agendamentos'),where('code','==',code))));
+  const snapshots=await Promise.all(searches),records=new Map();if(record.id)records.set(record.id,{...record});
+  snapshots.forEach(snapshot=>snapshot.docs.forEach(item=>{const data=item.data(),otherId=data.patientDocId||data.patientId;if(patientId&&otherId&&patientId!==otherId)return;records.set(item.id,{id:item.id,...data})}));
+  const today=attendanceDayKey(),all=[...records.values()].filter(item=>!item.locked).flatMap(item=>[item,...(item.rescheduleHistory||[]).map((previous,index)=>({...item,...previous,id:item.id+'-move-'+index,rescheduled:true,present:false,cancelled:false,rescheduleHistory:[]}))]).sort((a,b)=>appointmentMoment(b)-appointmentMoment(a));
+  const missed=all.filter(item=>item.date<today&&!item.present&&!item.cancelled&&!item.rescheduled);
+  const past=all.filter(item=>item.rescheduled||item.cancelled||item.date<today&&!missed.includes(item));
+  const future=all.filter(item=>item.date>=today&&!item.cancelled&&!item.rescheduled).sort((a,b)=>appointmentMoment(a)-appointmentMoment(b));
   appendHistoryItems(document.querySelector('#historyPast'),past,'Nenhum agendamento passado.');
-  appendHistoryItems(document.querySelector('#historyMissed'),missed,'Nenhuma falta registrada.');
+  appendHistoryItems(document.querySelector('#historyMissed'),missed,'Nenhum atendimento passado sem confirmação.');
   appendHistoryItems(document.querySelector('#historyFuture'),future,'Nenhum agendamento futuro.');
   document.querySelector('#historyPastCount').textContent=past.length;document.querySelector('#historyMissedCount').textContent=missed.length;document.querySelector('#historyFutureCount').textContent=future.length;
  }catch(error){console.error(error);['historyPast','historyMissed','historyFuture'].forEach(id=>document.querySelector('#'+id).innerHTML='<p class="history-empty history-error">Não foi possível carregar os agendamentos.</p>');showToast('Não foi possível carregar o histórico do paciente.')}
@@ -1320,7 +1364,7 @@ async function setWholeDayLock(lock){
 document.querySelector('#scheduleActionForm').addEventListener('submit',async event=>{
  event.preventDefault();if(event.submitter?.id!=='confirmScheduleAction'){document.querySelector('#scheduleActionDialog').close();return}
  const action=pendingScheduleAction;const button=document.querySelector('#confirmScheduleAction');if(!action)return;button.disabled=true;
- try{if(action.type==='desmarcar'){await updateDoc(doc(db,'agendamentos',action.appointment.id),{cancelled:true,cancelledAt:serverTimestamp(),updatedAt:serverTimestamp()});showToast('Agendamento desmarcado e célula liberada.');resetAgendaMode()}else if(action.type==='confirmar'){await updateDoc(doc(db,'agendamentos',action.appointment.id),{present:true,updatedAt:serverTimestamp()});showToast('Presença do paciente confirmada.');resetAgendaMode()}document.querySelector('#scheduleActionDialog').close();pendingScheduleAction=null}catch(error){console.error(error);showToast('Não foi possível concluir a ação.')}finally{button.disabled=false}
+ try{if(action.type==='desmarcar'){await commitSchedulePatientAction(action);showToast('Agendamento desmarcado e célula liberada.');resetAgendaMode()}else if(action.type==='confirmar'){if(action.appointment.date!==attendanceDayKey()){showToast('A presença deve ser confirmada no dia do atendimento.');return}await commitSchedulePatientAction(action);showToast('Presença do paciente confirmada.');resetAgendaMode()}document.querySelector('#scheduleActionDialog').close();pendingScheduleAction=null}catch(error){console.error(error);showToast('Não foi possível concluir a ação.')}finally{button.disabled=false}
 });
 document.querySelector('[data-report-action="localizar"]').addEventListener('click',openPatientSearch);
 function patientQuickNotesValues(){

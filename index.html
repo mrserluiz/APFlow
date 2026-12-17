@@ -17,7 +17,7 @@
   <link rel="apple-touch-icon" href="assets/apflow-app-icon.svg?v=20261112-01">
   <link rel="stylesheet" href="styles.css?v=20261112-01">
   <link rel="stylesheet" href="login.css?v=20261111-01">
-  <link rel="stylesheet" href="app-pages.css?v=20261217-10">
+  <link rel="stylesheet" href="app-pages.css?v=20261217-11">
   <link rel="stylesheet" href="icons.css">
 <style>
 .report-metric-search{position:relative;min-width:0}
@@ -27,7 +27,7 @@
 #clinicalStartDialog .dialog-actions{flex-wrap:wrap}
 </style>
 <style>#clinicalReportForm :is(textarea[name="hd"],textarea[name="clinicalItem"],textarea[name="evolution"]):focus::placeholder{opacity:0}</style>
-  <link rel="stylesheet" href="patient-evolution.css?v=20261217-10">
+  <link rel="stylesheet" href="patient-evolution.css?v=20261217-11">
 </head>
 <body>
   <header class="app-header">
@@ -393,13 +393,18 @@
   </dialog>
 
 
+  <dialog id="agendaPrintOptionsDialog" class="schedule-action-dialog">
+    <div class="dialog-head"><h2>Imprimir</h2><button id="closeAgendaPrintOptions" class="icon-button" type="button" aria-label="Fechar">×</button></div>
+    <p>Formulários em preparação.</p>
+    <div class="agenda-print-options"><button class="secondary" type="button" aria-disabled="true">Ficha de cadastro</button><button class="secondary" type="button" aria-disabled="true">Agenda do dia</button><button class="secondary" type="button" aria-disabled="true">Formulários adicionais</button><button class="secondary" type="button" aria-disabled="true" aria-label="Mais formulários futuramente">＋</button></div>
+  </dialog>
   <dialog id="appointmentHistoryDialog" class="appointment-history-dialog">
     <div class="appointment-history-panel">
       <div class="dialog-head"><div><p class="eyebrow">VISUALIZAÇÃO DO PACIENTE</p><h2 id="historyPatientTitle">Paciente</h2><span id="historyPatientMeta" class="history-patient-meta"></span></div><button class="icon-button" type="button" id="closeAppointmentHistory" aria-label="Fechar">×</button></div>
       <div class="history-columns">
         <section class="history-group past"><h3>Agendamentos passados <span id="historyPastCount">0</span></h3><div class="history-list" id="historyPast"></div></section>
-        <section class="history-group missed"><h3>Faltas <span id="historyMissedCount">0</span></h3><div class="history-list" id="historyMissed"></div></section>
-        <section class="history-group future"><h3>Agendamentos futuros <span id="historyFutureCount">0</span></h3><div class="history-list" id="historyFuture"></div></section>
+        <section class="history-group missed"><h3>Sem confirmação <span id="historyMissedCount">0</span></h3><div class="history-list" id="historyMissed"></div></section>
+        <section class="history-group future"><h3>Hoje e próximos dias <span id="historyFutureCount">0</span></h3><div class="history-list" id="historyFuture"></div></section>
       </div>
     </div>
   </dialog>
@@ -718,7 +723,7 @@
       </div>
     </div>
   </section>
-  <script type="module" src="script.js?v=20261217-10"></script>
+  <script type="module" src="script.js?v=20261217-11"></script>
 <!-- publicação: calendário sem semana excedente 2026-11-10-04 -->
 <datalist id="reportProfessionalOptions"></datalist>
 </body>

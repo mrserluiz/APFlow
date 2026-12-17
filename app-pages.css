@@ -942,3 +942,9 @@ body.individual-session .individual-workspace{width:100%;max-width:none;margin:0
 .compact-floating-list button{display:block!important;width:100%;min-height:30px!important;height:auto!important;padding:6px 10px!important;margin:0!important;border:0!important;border-bottom:1px solid #e5ebee!important;border-radius:0!important;background:#fff;color:#294b5f;text-align:left;font-size:12px!important;line-height:1.35!important;cursor:pointer}
 .compact-floating-list button:hover,.compact-floating-list button:focus-visible{background:#e3f0f8;outline:2px solid #72aacc;outline-offset:-2px}
 .compact-floating-list button strong{font-size:12px}.compact-floating-list button span{display:block;font-size:10px!important}.compact-floating-list p{padding:8px 10px!important;margin:0!important;font-size:12px!important}
+
+.evaluation-agenda-table tr.selected-patient{outline:3px solid #e8af14;outline-offset:-3px;background:#fff8db}
+.evaluation-agenda-table tr.move-source{outline:3px dashed #315f7d;outline-offset:-3px;background:#e1edf8}
+.agenda-print-options{display:grid;gap:10px;padding:12px 0}.agenda-print-options button{min-height:40px;text-align:left}
+
+.compact-floating-list{overflow-y:auto!important;overflow-x:hidden!important;scrollbar-width:thin;scrollbar-color:#93aab8 #edf3f6}.compact-floating-list::-webkit-scrollbar{width:7px}.compact-floating-list::-webkit-scrollbar-thumb{background:#93aab8;border-radius:6px}

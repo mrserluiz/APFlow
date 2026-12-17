@@ -8,8 +8,8 @@ export function initializeFloatingLists(){
    const field=input(),dialog=list.closest('dialog');if(!field||dialog&&!dialog.open||list.hidden||dismissed||!list.querySelector('button')&&!list.textContent.trim()){try{list.hidePopover?.()}catch{}return}
    const r=field.getBoundingClientRect(),vh=window.visualViewport?.height||window.innerHeight,vw=document.documentElement.clientWidth||window.innerWidth;
    if(!r.width||r.bottom<0||r.top>vh){try{list.hidePopover?.()}catch{}return}
-   const below=vh-r.bottom-8,above=r.top-8,height=Math.min(190,Math.max(below,above));const up=below<120&&above>below;
-   list.style.setProperty('width',Math.min(r.width,vw-16)+'px');list.style.setProperty('left',Math.max(8,Math.min(r.left,vw-r.width-8))+'px');list.style.setProperty('max-height',Math.max(60,height)+'px');list.style.setProperty('top',(up?Math.max(8,r.top-Math.min(list.scrollHeight||190,height)):r.bottom+3)+'px');
+   const below=vh-r.bottom-8,height=Math.min(190,Math.max(30,below));
+   list.style.setProperty('width',Math.min(r.width,vw-16)+'px');list.style.setProperty('left',Math.max(8,Math.min(r.left,vw-r.width-8))+'px');list.style.setProperty('max-height',Math.max(30,height)+'px');list.style.setProperty('top',(r.bottom+3)+'px');
    try{if(list.showPopover&&!list.matches(':popover-open'))list.showPopover()}catch{}
   };
   new MutationObserver(()=>{if(!dismissed)position()}).observe(list,{attributes:true,attributeFilter:['hidden'],childList:true,subtree:true});
