@@ -1,8 +1,9 @@
+import {applyPatientRiskColor,setRiskPatients,riskClassificationFor} from './patient-risk.js?v=20261217-14';
 import {initializeFloatingLists,initializeProfessionalSearch} from './floating-lists.js?v=20261217-11';
 import {mergeEvaluationPatients,isEvaluationPatient,markEvaluationPatient,evaluationPatientLabel,evaluationIdentityKeys} from './evaluation-patients.js?v=20261217-06';
 import {rememberEvaluationPosition,restoreEvaluationPosition,disposeEvaluationLists} from './evaluation-position.js?v=20261217-06';
 import { agendaConfiguration, agendaTimes, agendaSlotGroups, isListAgenda, openAgendaSettings, agendaProfilePatch } from './agenda-settings.js?v=20261217-06';
-import { isEvaluationAgenda, evaluationAgendaTimes, renderEvaluationAgenda, appointmentPatientMetadata } from './evaluation-agenda.js?v=20261217-06';
+import { isEvaluationAgenda, evaluationAgendaTimes, renderEvaluationAgenda, appointmentPatientMetadata } from './evaluation-agenda.js?v=20261217-14';
 import { openPatientEvolution } from './patient-evolution.js?v=20261217-06';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js';
 import { getAnalytics, isSupported } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-analytics.js';
@@ -656,8 +657,27 @@ function configureProfessionalAgenda(person){
 
 
 function isEvaluationAppointment(record){return Boolean(record?.evaluationPatient||record?.patientCategory==='evaluation'||isEvaluationAgenda(therapists.find(person=>professionalStoredNames(person.name).includes(record?.professional))||{name:record?.professional}))}
-function clearEvaluationPatientIndex(){evaluationIndexStops.forEach(stop=>stop());evaluationIndexStops=[];evaluationIndexSignature='';evaluationPatientRecords=[]}
+function clearEvaluationPatientIndex(){
+ riskIndexStop?.();riskIndexStop=null;riskIndexUid='';setRiskPatients([]);evaluationIndexStops.forEach(stop=>stop());evaluationIndexStops=[];evaluationIndexSignature='';evaluationPatientRecords=[]}
+
+let riskIndexStop=null,riskIndexUid='';
+function connectPatientRiskIndex(){
+ const uid=auth.currentUser?.uid;if(!uid||normalizedRole()==='profissional'||riskIndexUid===uid)return;
+ riskIndexStop?.();riskIndexUid=uid;
+ riskIndexStop=onSnapshot(collection(db,'pacientes'),snapshot=>{
+  if(auth.currentUser?.uid!==uid)return;
+  setRiskPatients(snapshot.docs.map(item=>({patientDocId:item.id,code:item.data().code,riskClassification:item.data().riskClassification||''})));
+  renderAgenda();
+ },error=>console.warn('Classificações de risco indisponíveis:',error.code||error.message));
+}
+async function syncPatientRiskAppointments(patient){
+ const snapshots=await Promise.all([getDocs(query(collection(db,'agendamentos'),where('patientId','==',patient.patientDocId))),...(hasPermanentPatientCode(patient.code)?[getDocs(query(collection(db,'agendamentos'),where('code','==',String(patient.code))))]:[])]);
+ const matches=new Map();snapshots.forEach(snapshot=>snapshot.docs.forEach(item=>{const data=item.data(),id=data.patientId||data.patientDocId;if(id&&id!==patient.patientDocId)return;if(String(data.riskClassification||'')!==String(patient.riskClassification||''))matches.set(item.id,item)}));
+ await commitBatches([...matches.values()].map(item=>batch=>batch.update(doc(db,'agendamentos',item.id),{riskClassification:patient.riskClassification||'',updatedAt:serverTimestamp()})));
+}
+
 function connectEvaluationPatientIndex(){
+ connectPatientRiskIndex();
  const uid=auth.currentUser?.uid;if(!uid||normalizedRole()==='profissional')return;
  const names=[...new Set(therapists.filter(person=>isEvaluationAgenda(person)).flatMap(person=>professionalStoredNames(person.name)))].sort();
  const signature=uid+'|'+JSON.stringify(names);if(signature===evaluationIndexSignature)return;clearEvaluationPatientIndex();evaluationIndexSignature=signature;
@@ -859,7 +879,7 @@ function createAgendaSlot(time,column,appointment,emptyLabel){
  if(appointment?.locked){slot.classList.add('locked');slot.innerHTML=`<span class="slot-time">${time.replace(':','h')}</span><span class="slot-empty"><b>🔒 HORÁRIO TRAVADO</b></span>`}
  else if(appointment){slot.classList.add('occupied');if(moveSource?.id===appointment.id)slot.classList.add('move-source');if(selectedAgendaAppointment?.id===appointment.id)slot.classList.add('selected-patient');slot.innerHTML=`<span class="slot-time">${time.replace(':','h')}</span><span class="patient-name">${appointment.patient}</span><small>${appointment.agreement||''}</small><small>${appointment.treatment||''}</small><small>Nº ${appointment.code||''}</small><span class="patient-actions">${appointment.billed?'💼':''} ${appointment.present?'✅':''}</span>`}
  else slot.innerHTML=`<span class="slot-time">${time.replace(':','h')}</span><span class="slot-empty">${emptyLabel}</span>`;
- if(appointment?.patient)markEvaluationPatient(slot.querySelector('.patient-name'),appointment,evaluationPatientRecords);
+ if(appointment?.patient){markEvaluationPatient(slot.querySelector('.patient-name'),appointment,evaluationPatientRecords);applyPatientRiskColor(slot.querySelector('.patient-name'),appointment)}
  slot.addEventListener('click',()=>handleSlotClick(slot,appointment));slot.addEventListener('dblclick',event=>{if(appointment?.locked)return;event.preventDefault();if(appointment){if(!canOpenPatientEvolution(appointment))openPatientRecord(appointment)}else openAppointment(slot,null,'agendar')});return slot;
 }
 function renderAgenda(){
@@ -1195,11 +1215,12 @@ patientRegistrationForm.addEventListener('submit',async event=>{
   if(patientId)await updateDoc(doc(db,'pacientes',patientId),{...patient,active:true,updatedAt:serverTimestamp(),updatedBy:auth.currentUser?.uid||''});
   else{const reference=await addDoc(collection(db,'pacientes'),{...patient,active:true,createdAt:serverTimestamp(),createdBy:auth.currentUser?.uid||'',updatedAt:serverTimestamp()});referenceId=reference.id}
   const saved={patientDocId:referenceId,id:referenceId,...patient};
+  let riskSynced=true;try{await syncPatientRiskAppointments(saved)}catch(error){riskSynced=false;console.error('Classificação salva; atualização das agendas pendente:',error)}
   requestPatientPool=requestPatientPool.filter(item=>(item.patientDocId||item.id)!==referenceId);requestPatientPool.push(saved);requestPatientPool.sort((a,b)=>(a.patient||'').localeCompare(b.patient||'','pt-BR'));
   patientDirectoryPool=patientDirectoryPool.filter(item=>item.patientDocId!==referenceId);patientDirectoryPool.push(saved);patientDirectoryPool.sort((a,b)=>(a.patient||'').localeCompare(b.patient||'','pt-BR'));
   activePatientRecord=saved;patientRegistrationDialog.close();
   if(selectPatientAfterRegistration)selectRequestPatient(saved);else renderPatientSearch();
-  showToast(patientId?'Ficha do paciente atualizada.':'Paciente cadastrado com o código '+patient.code+'.','success')
+  showToast(riskSynced?(patientId?'Ficha do paciente atualizada.':'Paciente cadastrado com o código '+patient.code+'.'):'Ficha salva. Não foi possível atualizar a cor em todas as agendas; salve novamente para tentar. ',riskSynced?'success':'warning')
  }catch(error){console.error(error);showToast(firebasePatientError(error),'error',7200)}
  finally{submit.disabled=false;submit.textContent=patientId?'Salvar alterações':'Salvar e selecionar'}
 });
@@ -1452,6 +1473,7 @@ appointmentForm.addEventListener('submit',async event=>{
  const data=new FormData(appointmentForm);const id=data.get('appointmentId');const previous=appointments.find(item=>item.id===id);
  const payload={professional:document.querySelector('#agendaProfessional').value,date:dateKey(selectedDate),time:data.get('time'),column:Number(data.get('column')),patient:data.get('patient').trim(),patientId:provisional?'':data.get('patientId')||appointmentSelectedPatient?.patientDocId||appointmentSelectedPatient?.id||'',code:provisional?'0':data.get('code').trim(),provisionalPatient:provisional,birthDate:provisional?birthDateToIso(data.get('birthDate'))||'':appointmentSelectedPatient?.birthDate||'',agreement:bookingAgreement,treatment:data.get('treatment').trim(),billed:previous?.billed===true,present:previous?.present===true,fit:appointmentContext==='encaixar'||previous?.fit===true,updatedAt:serverTimestamp()};
  payload.evaluationPatient=isEvaluationAppointment(payload)||isEvaluationPatient(appointmentSelectedPatient||{},evaluationPatientRecords)||(previous?.evaluationPatient&&isEvaluationPatient(payload,[previous]))||false;payload.patientCategory=payload.evaluationPatient?'evaluation':'standard';
+ payload.riskClassification=riskClassificationFor(appointmentSelectedPatient||previous||{});
  Object.assign(payload,appointmentPatientMetadata(appointmentSelectedPatient||{},previous||{}));
  const button=appointmentForm.querySelector('[type="submit"]');button.disabled=true;
  try{if(id)await updateDoc(doc(db,'agendamentos',id),payload);else await addDoc(collection(db,'agendamentos'),{...payload,createdAt:serverTimestamp()});appointmentDialog.close();showToast(appointmentContext==='encaixar'?'Encaixe salvo.':'Agendamento salvo.');resetAgendaMode()}
@@ -1819,7 +1841,7 @@ function renderIndividualAgendaGrid(root,records,selectedDay,profile,onSelect=nu
     }else if(entries.some(item=>item.patient)){
      slot.classList.add('occupied');
      for(const item of entries.filter(item=>item.patient)){
-      const name=document.createElement('strong');name.className='patient-name';name.textContent=item.patient;if(typeof markEvaluationPatient==='function')markEvaluationPatient(name,item,evaluationRecords);
+      const name=document.createElement('strong');name.className='patient-name';name.textContent=item.patient;if(typeof markEvaluationPatient==='function')markEvaluationPatient(name,item,evaluationRecords);if(typeof applyPatientRiskColor==='function')applyPatientRiskColor(name,item);
       const detail=document.createElement('small');detail.textContent='Nº '+(item.code||'—')+' • '+(item.agreement||'');
       if(typeof canOpenPatientEvolution==='function'&&canOpenPatientEvolution(item)){name.classList.add('evolution-patient-link');name.tabIndex=0;name.setAttribute('role','button');name.setAttribute('aria-label','Abrir evolução de '+item.patient);name.addEventListener('click',event=>{event.stopPropagation();showPatientEvolution(item)});name.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();showPatientEvolution(item)}})}
       slot.append(name,detail);

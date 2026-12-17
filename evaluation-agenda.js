@@ -1,3 +1,4 @@
+import {applyPatientRiskColor} from './patient-risk.js?v=20261217-14';
 import {isEvaluationPatient} from './evaluation-patients.js?v=20261217-06';
 import {rememberEvaluationPosition,restoreEvaluationPosition,evaluationPositionKey,evaluationPeriodPreference} from './evaluation-position.js?v=20261217-06';
 import {agendaTimes,isEvaluationAgenda} from './agenda-settings.js?v=20261217-04';
@@ -26,7 +27,7 @@ export function renderEvaluationAgenda(root,records,day,profile={},options={}){
  const body=document.createElement('tbody');
  for(const time of times){const appointments=active.filter(item=>item.time===time).sort((a,b)=>(Number(a.column)||1)-(Number(b.column)||1)||String(a.id).localeCompare(String(b.id)));if(!appointments.length)appointments.push(null);
   for(const item of appointments){const row=document.createElement('tr'),column=Number(item?.column)||1;row.dataset.time=time;row.dataset.column=String(column);row.classList.toggle('evaluation-locked',item?.locked===true);row.classList.toggle('evaluation-occupied',Boolean(item?.patient));
-   cell(row,time,'evaluation-time');const nameCell=cell(row,item?.locked?'🔒 HORÁRIO TRAVADO':item?.patient||'Horário livre','evaluation-patient');if(item?.patient&&(isEvaluationAgenda(profile)||isEvaluationPatient(item,options.evaluationPatients||[])))nameCell.classList.add('evaluation-patient-name');
+   cell(row,time,'evaluation-time');const nameCell=cell(row,item?.locked?'🔒 HORÁRIO TRAVADO':item?.patient||'Horário livre','evaluation-patient');if(item?.patient&&(isEvaluationAgenda(profile)||isEvaluationPatient(item,options.evaluationPatients||[])))nameCell.classList.add('evaluation-patient-name');if(item?.patient)applyPatientRiskColor(nameCell,item);
    const presence=cell(row,item?.patient&&item.present?'✅':'','evaluation-status');presence.setAttribute('aria-label',item?.patient?(item.present?'Presença confirmada':'Presença não confirmada'):'');
    const billed=cell(row,item?.patient&&item.billed?'💼':'','evaluation-status');billed.setAttribute('aria-label',item?.patient?(item.billed?'Atendimento cobrado':'Atendimento não cobrado'):'');
    cell(row,item?.agreement||'');cell(row,item?.treatment||'');cell(row,item?.patient?displayDate(item.lastVisit):'');const record=cell(row,item?.patient?(item.medicalRecord||((item.provisionalPatient||(!item.patientId&&/^0+$/.test(String(item.code||''))))?'0':'—')):'');if(item?.code)record.title='Código do paciente: '+item.code;
