@@ -391,7 +391,7 @@ function fillClinicalPreview(report){
  document.querySelector('#clinicalDocumentDate').textContent=reportBrDate(report.reportDate)||report.finalizedDate||new Intl.DateTimeFormat('pt-BR').format(new Date());
 }
 function openClinicalPreview(report){
- activeClinicalReport={...report};fillClinicalPreview(report);document.querySelector('.clinical-document').dataset.demo=String(Boolean(findIndividualDemoReport(report.id)));const delivered=report.status==='entregue';document.querySelector('#markClinicalDelivered').hidden=report.status!=='pronto'||(normalizedRole()==='profissional'&&!findIndividualDemoReport(report.id));document.querySelector('#editDeliveredClinicalReport').hidden=!delivered||!canEditClinicalReport(report);document.querySelector('#archiveClinicalReport').hidden=!delivered||(normalizedRole()==='profissional'&&!findIndividualDemoReport(report.id));document.querySelector('#deleteClinicalReport').hidden=!delivered||!currentUserIsAdmin;document.querySelector('#clinicalPreviewDialog').showModal()
+ activeClinicalReport={...report};fillClinicalPreview(report);document.querySelector('.clinical-document').dataset.demo=String(Boolean(findIndividualDemoReport(report.id)));const delivered=report.status==='entregue';const deliveryButton=document.querySelector('#markClinicalDelivered');deliveryButton.hidden=!delivered&&(report.status!=='pronto'||(normalizedRole()==='profissional'&&!findIndividualDemoReport(report.id)));deliveryButton.disabled=delivered;document.querySelector('#editDeliveredClinicalReport').hidden=!['pronto','entregue'].includes(report.status)||!canEditClinicalReport(report);document.querySelector('#archiveClinicalReport').hidden=!delivered||(normalizedRole()==='profissional'&&!findIndividualDemoReport(report.id));document.querySelector('#deleteClinicalReport').hidden=!delivered||!currentUserIsAdmin;document.querySelector('#clinicalPreviewDialog').showModal()
 }
 async function updateReportDelivery(action){
  if(!activeClinicalReport?.id)return;const id=activeClinicalReport.id;
@@ -2048,10 +2048,10 @@ document.querySelectorAll('#cancelClinicalSuggestionForm,#cancelClinicalSuggesti
 document.querySelector('#clinicalSuggestionForm').addEventListener('submit',saveClinicalSuggestion);
 document.querySelector('#applyClinicalSuggestion').addEventListener('click',applySelectedClinicalSuggestion);
 document.querySelector('#editDeliveredClinicalReport').addEventListener('click',()=>{
- const report=activeClinicalReport;if(!report||report.status!=='entregue'||!canEditClinicalReport(report))return;
+ const report=activeClinicalReport;if(!report||!['pronto','entregue'].includes(report.status)||!canEditClinicalReport(report))return;
  document.querySelector('#clinicalPreviewDialog').close();showClinicalEditor(report);
 });
-document.querySelector('#closeClinicalPreview').addEventListener('click',()=>document.querySelector('#clinicalPreviewDialog').close());
+document.querySelectorAll('#closeClinicalPreview,#closeClinicalPreviewBottom').forEach(button=>button.addEventListener('click',()=>document.querySelector('#clinicalPreviewDialog').close()));
 document.querySelector('#printClinicalReport').addEventListener('click',()=>{
  const dialog=document.querySelector('#clinicalPreviewDialog');const page=dialog.querySelector('.clinical-document');
  document.body.classList.add('clinical-printing');dialog.style.setProperty('box-shadow','none','important');dialog.style.setProperty('border-radius','0','important');page.style.setProperty('box-shadow','none','important');page.style.setProperty('border-radius','0','important');page.style.setProperty('filter','none','important');

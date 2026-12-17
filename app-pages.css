@@ -266,7 +266,9 @@ body.clinical-printing #clinicalPreviewDialog .clinical-document {
 .board { grid-template-columns:repeat(4,minmax(240px,1fr)); overflow-x:auto; }
 .gray-bg { background:#6d7d86; }
 .clinical-delivery-actions { flex-wrap:wrap; }
-.clinical-delivery-actions .delivered-button { background:#2f8a68; color:#fff; }
+.clinical-delivery-actions .delivered-button { background:#cce8f7; color:#214b63; }
+.clinical-delivery-actions .delivered-button:disabled { opacity:1; cursor:default; }
+.clinical-delivery-actions .report-close-button { background:#2f8a68; color:#fff; }
 .clinical-delivery-actions .danger-button { border:1px solid #9d3535; color:#fff; background:#9d3535; }
 .clinical-delivery-actions [hidden] { display:none!important; }
 @media (max-width:1100px) { .board { grid-template-columns:repeat(4,280px); } }
