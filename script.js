@@ -658,6 +658,7 @@ function configureProfessionalAgenda(person){
 
 function isEvaluationAppointment(record){return Boolean(record?.evaluationPatient||record?.patientCategory==='evaluation'||isEvaluationAgenda(therapists.find(person=>professionalStoredNames(person.name).includes(record?.professional))||{name:record?.professional}))}
 function clearEvaluationPatientIndex(){
+ clearCalendarLocks();
  riskIndexStop?.();riskIndexStop=null;riskIndexUid='';setRiskPatients([]);evaluationIndexStops.forEach(stop=>stop());evaluationIndexStops=[];evaluationIndexSignature='';evaluationPatientRecords=[]}
 
 let riskIndexStop=null,riskIndexUid='';
@@ -905,7 +906,7 @@ function renderAgenda(){
   slots.forEach(time=>{const row=document.createElement('div');row.className='schedule-row';for(let column=1;column<=columns;column++){const appointment=activeAppointments.find(item=>item.time===time&&Number(item.column)===column);row.append(createAgendaSlot(time,column,appointment,agendaMode?'Clique para selecionar':'Dois cliques para agendar'))}root.append(row)});
  });
 }
-function connectAppointments(){const professional=document.querySelector('#agendaProfessional').value;const scope=professional+'|'+dateKey(selectedDate);if(agendaSelectionScope!==scope)selectedAgendaAppointment=null;agendaSelectionScope=scope;if(stopAppointments)stopAppointments();appointments=[];if(!professional){renderAgenda();return}const acceptedNames=new Set(professionalStoredNames(professional));stopAppointments=onSnapshot(query(collection(db,'agendamentos'),where('date','==',dateKey(selectedDate))),snapshot=>{appointments=snapshot.docs.map(item=>({id:item.id,...item.data()})).filter(item=>acceptedNames.has(item.professional));if(selectedAgendaAppointment){const current=appointments.find(item=>item.id===selectedAgendaAppointment.id&&!item.cancelled&&!item.locked);selectedAgendaAppointment=current?{...current}:null}renderAgenda()},error=>{console.error(error);appointments=[];renderAgenda();showToast('Publique as regras do Firestore para usar a agenda.')})}
+function connectAppointments(){connectCalendarLocks();const professional=document.querySelector('#agendaProfessional').value;const scope=professional+'|'+dateKey(selectedDate);if(agendaSelectionScope!==scope)selectedAgendaAppointment=null;agendaSelectionScope=scope;if(stopAppointments)stopAppointments();appointments=[];if(!professional){renderAgenda();return}const acceptedNames=new Set(professionalStoredNames(professional));stopAppointments=onSnapshot(query(collection(db,'agendamentos'),where('date','==',dateKey(selectedDate))),snapshot=>{appointments=snapshot.docs.map(item=>({id:item.id,...item.data()})).filter(item=>acceptedNames.has(item.professional));if(selectedAgendaAppointment){const current=appointments.find(item=>item.id===selectedAgendaAppointment.id&&!item.cancelled&&!item.locked);selectedAgendaAppointment=current?{...current}:null}renderAgenda()},error=>{console.error(error);appointments=[];renderAgenda();showToast('Publique as regras do Firestore para usar a agenda.')})}
 const appointmentDialog=document.querySelector('#appointmentDialog');const appointmentForm=document.querySelector('#appointmentForm');
 const appointmentTreatmentInput=appointmentForm.elements.treatment;
 appointmentTreatmentInput.addEventListener('input',renderAppointmentTreatmentOptions);
@@ -1061,6 +1062,33 @@ function sameDay(a,b){return a.getFullYear()===b.getFullYear()&&a.getMonth()===b
 function longDate(date){const value=new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(date);return value.charAt(0).toUpperCase()+value.slice(1)}
 function dateKey(date){const year=date.getFullYear();const month=String(date.getMonth()+1).padStart(2,'0');const day=String(date.getDate()).padStart(2,'0');return `${year}-${month}-${day}`}
 function updateSelectedDate(){document.querySelectorAll('[data-selected-date]').forEach(element=>element.textContent=longDate(selectedDate))}
+
+let calendarLocksStop=null,calendarLocksScope='',calendarLockRecords=[];
+function clearCalendarLocks(){calendarLocksStop?.();calendarLocksStop=null;calendarLocksScope='';calendarLockRecords=[];paintCalendarLocks()}
+function paintCalendarLocks(){
+ const name=document.querySelector('#agendaProfessional')?.value,profile=therapists.find(item=>item.name===name);
+ for(const button of document.querySelectorAll('#calendarDays button[data-date]')){
+  const records=calendarLockRecords.filter(item=>item.date===button.dataset.date&&!item.cancelled&&item.locked!==false);
+  const times=profile?agendaTimes(profile):[],columns=profile?(isListAgenda(profile)?1:agendaColumnCount(profile)):1;
+  const locked=Boolean(times.length&&records.some(item=>item.locked===true)&&times.every(time=>Array.from({length:columns},(_,index)=>index+1).every(column=>records.some(item=>item.time===time&&Number(item.column)===column&&(item.locked===true||item.patient)))));
+  button.classList.toggle('day-fully-locked',locked);button.title=locked?'Dia travado — '+name:'';
+  const base=button.dataset.dateLabel;button.setAttribute('aria-label',base+(locked?' — dia travado':''));
+ }
+}
+function connectCalendarLocks(){
+ const uid=auth.currentUser?.uid,name=document.querySelector('#agendaProfessional')?.value;
+ if(!uid||!name||normalizedRole()==='profissional'){if(calendarLocksScope)clearCalendarLocks();return}
+ const start=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),1);start.setDate(1-start.getDay());const end=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+1,0);end.setDate(end.getDate()+6-end.getDay());
+ const first=dateKey(start),last=dateKey(end),scope=JSON.stringify([uid,name,first,last]);
+ if(scope===calendarLocksScope){paintCalendarLocks();return}
+ calendarLocksStop?.();calendarLocksScope=scope;calendarLockRecords=[];paintCalendarLocks();
+ const names=new Set(professionalStoredNames(name));
+ calendarLocksStop=onSnapshot(query(collection(db,'agendamentos'),where('date','>=',first),where('date','<=',last)),snapshot=>{
+  if(calendarLocksScope!==scope||auth.currentUser?.uid!==uid)return;
+  calendarLockRecords=snapshot.docs.map(item=>({id:item.id,...item.data()})).filter(item=>names.has(item.professional));paintCalendarLocks();
+ },error=>{if(calendarLocksScope!==scope)return;calendarLockRecords=[];paintCalendarLocks();console.warn('Dias travados indisponíveis:',error.code||error.message)});
+}
+
 function renderCalendar(){
  const root=document.querySelector('#calendarDays');const title=document.querySelector('#calendarTitle');const today=new Date();
  title.textContent=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric'}).format(calendarMonth).replace(/^./,letter=>letter.toUpperCase());root.innerHTML='';
@@ -1068,10 +1096,11 @@ function renderCalendar(){
  const daysInMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+1,0).getDate();
  const visibleCells=Math.ceil((calendarMonth.getDay()+daysInMonth)/7)*7;
  for(let offset=0;offset<visibleCells;offset++){
-  const date=new Date(firstCell);date.setDate(firstCell.getDate()+offset);const button=document.createElement('button');button.type='button';button.textContent=date.getDate();button.setAttribute('aria-label',longDate(date));
+  const date=new Date(firstCell);date.setDate(firstCell.getDate()+offset);const button=document.createElement('button');button.type='button';button.textContent=date.getDate();button.setAttribute('aria-label',longDate(date));button.dataset.date=dateKey(date);button.dataset.dateLabel=longDate(date);
   if(date.getMonth()!==calendarMonth.getMonth())button.classList.add('muted');if(sameDay(date,today))button.classList.add('today');if(sameDay(date,selectedDate))button.classList.add('selected');
   button.addEventListener('click',()=>{selectedDate=new Date(date);calendarMonth=new Date(date.getFullYear(),date.getMonth(),1);updateSelectedDate();renderCalendar();connectAppointments()});root.append(button);
  }
+ connectCalendarLocks();
 }
 function addBusinessDays(start,days){const date=new Date(start);let added=0;while(added<days){date.setDate(date.getDate()+1);if(date.getDay()!==0&&date.getDay()!==6)added++}return date}
 function brDate(date){return new Intl.DateTimeFormat('pt-BR').format(date)}
