@@ -12,7 +12,7 @@ function element(){
 function setup(loader){
  const form={elements:Object.fromEntries(['code','patient','birthDate','agreement','patientId','patientSearch','treatment'].map(name=>[name,element()]))};
  const status=element(),results=element(),dialog={open:true};let reads=0;
- const context=vm.createContext({appointmentForm:form,appointmentDialog:dialog,db:{},collection:()=>({}),getDocs:async()=>{reads++;return loader()},clearTimeout,console,document:{querySelector:id=>id==='#appointmentPatientResults'?results:status,createElement:element},normalizedLookup:value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()});
+ const context=vm.createContext({isEvaluationAgenda:()=>false,therapists:[],appointmentForm:form,appointmentDialog:dialog,db:{},collection:()=>({}),getDocs:async()=>{reads++;return loader()},clearTimeout,console,document:{querySelector:id=>id==='#appointmentPatientResults'?results:status,createElement:element},normalizedLookup:value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()});
  const api=vm.runInContext(body+';({matches:appointmentPatientMatches,find:findAppointmentPatient,invalidate(){appointmentPatientSearchVersion++}})',context);
  return {api,form,status,results,dialog,get reads(){return reads}};
 }
@@ -48,3 +48,4 @@ const snapshot=items=>({docs:items.map((data,index)=>({id:'patient-'+index,data:
  assert.equal(delayed.form.elements.patientId.value,'','Ignore an obsolete search response');
  console.log('Patient search checks passed: five fields, formatting, ambiguity, canonical code, caching and obsolete responses.');
 })().catch(error=>{console.error(error);process.exitCode=1});
+

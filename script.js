@@ -1,6 +1,6 @@
-import { agendaConfiguration, agendaTimes, agendaSlotGroups, isListAgenda, openAgendaSettings, agendaProfilePatch } from './agenda-settings.js?v=20261217-03';
-import { isEvaluationAgenda, evaluationAgendaTimes, renderEvaluationAgenda, appointmentPatientMetadata } from './evaluation-agenda.js?v=20261217-03';
-import { openPatientEvolution } from './patient-evolution.js?v=20261216-14';
+import { agendaConfiguration, agendaTimes, agendaSlotGroups, isListAgenda, openAgendaSettings, agendaProfilePatch } from './agenda-settings.js?v=20261217-04';
+import { isEvaluationAgenda, evaluationAgendaTimes, renderEvaluationAgenda, appointmentPatientMetadata } from './evaluation-agenda.js?v=20261217-04';
+import { openPatientEvolution } from './patient-evolution.js?v=20261217-04';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js';
 import { getAnalytics, isSupported } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-analytics.js';
 import { browserLocalPersistence, browserSessionPersistence, createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword, signOut, updateProfile } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-auth.js';
@@ -784,10 +784,27 @@ function appointmentPatientMatches(patient,search){
  const values=[patient.code,patient.cpf,patient.rg,birthDate,appointmentBirthDate(birthDate)];
  return values.some(value=>value!=null&&compact(value).includes(key));
 }
+
+function hasPermanentPatientCode(value){const code=String(value??'').trim();return Boolean(code&&!/^0+$/.test(code))}
+function appointmentAllowsProvisional(){const name=document.querySelector('#agendaProfessional').value;return isEvaluationAgenda(therapists.find(person=>person.name===name)||{name})}
+function selectedAppointmentPatientRegistered(){return Boolean(appointmentSelectedPatient&&(appointmentSelectedPatient.patientDocId||appointmentSelectedPatient.patientId||hasPermanentPatientCode(appointmentSelectedPatient.code)))}
+function syncAppointmentPatientMode(){
+ const allowed=appointmentAllowsProvisional(),provisional=allowed&&!selectedAppointmentPatientRegistered();
+ const form=appointmentForm.elements;form.patientSearch.required=!allowed;
+ const label=document.querySelector('#appointmentPatientSearchLabel');if(label)label.textContent=allowed?'Localizar paciente (opcional)':'Localizar paciente *';
+ form.patient.readOnly=!provisional;form.patient.placeholder=provisional?'Digite o nome para reservar a avaliação':'';
+ form.birthDate.readOnly=!provisional;form.agreement.readOnly=!provisional;form.agreement.required=!provisional;
+ if(provisional){form.code.value='0';form.patientId.value='';if(!form.treatment.value)form.treatment.value='Avaliação'}
+ return provisional;
+}
+
 function clearAppointmentPatient(message='Pesquise por nome, código, CPF, data de nascimento ou RG.'){
+ const draft=appointmentAllowsProvisional()&&!appointmentForm.elements.patient.readOnly?{patient:appointmentForm.elements.patient.value,birthDate:appointmentForm.elements.birthDate.value,agreement:appointmentForm.elements.agreement.value}:null;
  appointmentSelectedPatient=null;
  ['code','patient','birthDate','agreement','patientId'].forEach(field=>{if(appointmentForm.elements[field])appointmentForm.elements[field].value=''});
- const status=document.querySelector('#appointmentPatientStatus');status.textContent=message;status.className='appointment-patient-status full';
+ if(draft)for(const [field,value] of Object.entries(draft))appointmentForm.elements[field].value=value;
+ const provisional=syncAppointmentPatientMode();
+ const status=document.querySelector('#appointmentPatientStatus');status.textContent=provisional?'Avaliação sem cadastro: informe o nome. O código ficará 0 até vincular o cadastro definitivo.':message;status.className='appointment-patient-status full';
 }
 function fillAppointmentPatient(patient){
  appointmentSelectedPatient=patient;
@@ -797,6 +814,7 @@ function fillAppointmentPatient(patient){
  appointmentForm.elements.birthDate.value=appointmentBirthDate(patient.birthDate);
  appointmentForm.elements.agreement.value=patient.agreement||'Particular';
  appointmentPatientResults.replaceChildren();appointmentPatientResults.hidden=true;
+ syncAppointmentPatientMode();
  const status=document.querySelector('#appointmentPatientStatus');status.textContent='Paciente selecionado. Código e dados preenchidos pelo cadastro.';status.className='appointment-patient-status full found';
 }
 async function findAppointmentPatient(showNotFound=true){
@@ -843,12 +861,18 @@ function openAppointment(slot,appointment,context='agendar'){
  document.querySelector('#appointmentTitle').textContent=appointment?'Cadastro do paciente':context==='encaixar'?'Encaixar às '+slot.dataset.time:'Agendar às '+slot.dataset.time;
  if(appointment){
   ['patient','code','birthDate','agreement','treatment','patientId'].forEach(field=>{if(appointmentForm.elements[field])appointmentForm.elements[field].value=field==='birthDate'?appointmentBirthDate(appointment[field]):appointment[field]||''});
-  appointmentSelectedPatient={...appointment,patientDocId:appointment.patientId||''};
+  appointmentSelectedPatient={...appointment,id:appointment.patientId||'',patientDocId:appointment.patientId||''};
   appointmentForm.elements.patientSearch.value=appointment.patient||appointment.code||'';
   const status=document.querySelector('#appointmentPatientStatus');status.textContent='Dados do paciente vinculados a este agendamento.';status.className='appointment-patient-status full found';
  }else clearAppointmentPatient();
- appointmentDialog.showModal();renderAppointmentTreatmentOptions();setTimeout(()=>appointmentForm.elements.patientSearch.focus(),50)
+ syncAppointmentPatientMode();
+ if(appointmentAllowsProvisional()&&!selectedAppointmentPatientRegistered()){const status=document.querySelector('#appointmentPatientStatus');status.textContent='Avaliação sem cadastro: código 0. Vincule o cadastro definitivo quando disponível.';status.className='appointment-patient-status full'}
+ appointmentDialog.showModal();renderAppointmentTreatmentOptions();setTimeout(()=>{if(appointmentAllowsProvisional()&&!selectedAppointmentPatientRegistered())appointmentForm.elements.patient.focus();else appointmentForm.elements.patientSearch.focus()},50)
 }
+appointmentForm.elements.patient.addEventListener('input',()=>{
+ if(!appointmentAllowsProvisional()||appointmentForm.elements.patient.readOnly)return;
+ clearTimeout(appointmentCodeTimer);appointmentPatientSearchVersion++;appointmentSelectedPatient=null;appointmentForm.elements.patientId.value='';appointmentForm.elements.code.value='0';
+});
 appointmentForm.elements.patientSearch.addEventListener('input',()=>{
  appointmentPatientSearchVersion++;appointmentPatientResults.replaceChildren();appointmentPatientResults.hidden=true;
  clearAppointmentPatient('Pesquisando paciente...');
@@ -908,7 +932,7 @@ function setConnection(online,message){document.querySelector('#connectionStatus
 async function hashText(value){const bytes=new TextEncoder().encode(value);const digest=await crypto.subtle.digest('SHA-256',bytes);return [...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,'0')).join('')}
 const dialog=document.querySelector('#requestDialog');
 function normalizePatientRecord(item){return patientData(item)}
-function requestPatientKey(item){return String(item.code||item.cpf||item.rg||item.patient||'').trim().toLowerCase()}
+function requestPatientKey(item){return String((hasPermanentPatientCode(item.code)?item.code:null)||item.patientId||item.patientDocId||item.cpf||item.rg||item.patient||'').trim().toLowerCase()}
 function patientSearchValues(item){return[item.patient,item.socialName,item.code,item.medicalRecord,item.birthDate,item.birthDate?.split('-').reverse().join('/'),item.phone,item.secondaryPhone,item.commercialPhone,item.additionalPhone,item.contactName,item.contactPhone,item.email,item.email2,item.email3,item.cpf,item.rg,item.cns,item.insuranceCard,item.agreement,item.insuranceDoctor,item.address,item.city].filter(Boolean).map(value=>String(value).toLowerCase())}
 function renderRequestPatientResults(){
  const input=document.querySelector('#requestPatientSearch');const root=document.querySelector('#requestPatientResults');const term=input.value.trim().toLowerCase();const digits=term.replace(/\D/g,'');root.innerHTML='';
@@ -974,7 +998,7 @@ function setPatientNoteTab(tab='observations'){
 document.querySelectorAll('[data-patient-note-tab]').forEach(button=>button.addEventListener('click',()=>setPatientNoteTab(button.dataset.patientNoteTab)));
 function openPatientRegistration(patient=null,selectAfterSave=false){
  patientRegistrationForm.reset();setPatientFormTab('cadastro');setPatientNoteTab('observations');hideAgreementDropdown();setCepStatus('');selectPatientAfterRegistration=selectAfterSave;
- patientRegistrationForm.elements.patientId.value=patient?.patientDocId||patient?.id||'';
+ patientRegistrationForm.elements.patientId.value=(patient?.provisionalPatient||(!patient?.patientDocId&&!patient?.patientId&&/^0+$/.test(String(patient?.code||''))))?'':patient?.patientDocId||patient?.id||'';
  patientProfileFields.forEach(field=>{if(patientRegistrationForm.elements[field])patientRegistrationForm.elements[field].value=patient?.[field]||''});
  patientRegistrationForm.elements.birthDate.value=patient?.birthDate?patient.birthDate.split('-').reverse().join('/'):'';
  if(!patient)patientRegistrationForm.elements.agreement.value='Particular';
@@ -997,7 +1021,7 @@ patientRegistrationForm.addEventListener('submit',async event=>{
  const birthDate=birthDateToIso(data.get('birthDate'));
  if(!birthDate){showToast('Digite uma data de nascimento válida no formato dd/mm/aaaa.','warning');form.elements.birthDate.focus();return}
  let code=formText(data,'code');
- if(!code)code=String(Date.now()).slice(-6);
+ if(!hasPermanentPatientCode(code))code=String(Date.now()).slice(-6);
  const patient={patient:formText(data,'patient'),code,birthDate};
  patientProfileFields.filter(field=>!['patient','code'].includes(field)).forEach(field=>{patient[field]=formText(data,field)});
  patient.agreement=patient.agreement||'Particular';
@@ -1007,8 +1031,8 @@ patientRegistrationForm.addEventListener('submit',async event=>{
  try{
   let duplicateSnapshot=await getDocs(query(collection(db,'pacientes'),where('code','==',patient.code)));
   let duplicate=duplicateSnapshot.docs.find(item=>item.id!==patientId);
-  if(duplicate&&formText(data,'code')){showToast('Paciente já possui cadastro com este código.','warning',5600);return}
-  while(duplicate&&!formText(data,'code')){
+  if(duplicate&&hasPermanentPatientCode(formText(data,'code'))){showToast('Paciente já possui cadastro com este código.','warning',5600);return}
+  while(duplicate&&!hasPermanentPatientCode(formText(data,'code'))){
    patient.code=String(Math.floor(100000+Math.random()*900000));
    duplicateSnapshot=await getDocs(query(collection(db,'pacientes'),where('code','==',patient.code)));duplicate=duplicateSnapshot.docs.find(item=>item.id!==patientId)
   }
@@ -1094,6 +1118,7 @@ document.querySelector('#portalForm').addEventListener('submit',async event=>{
 document.querySelector('#openPortalExternal').addEventListener('click',()=>{if(currentPortalUrl)window.open(currentPortalUrl,'_blank','noopener,noreferrer')});
 document.querySelector('#closeInternalBrowser').addEventListener('click',()=>{document.querySelector('#authorizationFrame').src='about:blank';document.querySelector('#internalBrowser').hidden=true;currentPortalUrl='';document.querySelectorAll('.authorization-card').forEach(card=>card.classList.remove('active'))});
 function patientData(record){
+ if(!record.patientId&&!record.patientDocId&&/^0+$/.test(String(record.code||'')))return {...record};
  const match=reports.find(item=>(record.code&&String(item.code)===String(record.code))||(!record.code&&item.patient?.toLowerCase()===record.patient?.toLowerCase()));return{...(match||{}),...record};
 }
 async function resolvePatientRecord(record){
@@ -1103,7 +1128,7 @@ async function resolvePatientRecord(record){
   if(snapshot.exists())return patientData({...record,...snapshot.data(),patientDocId:snapshot.id,id:snapshot.id})
  }
  const code=String(record.code||'').trim();
- if(code){
+ if(hasPermanentPatientCode(code)){
   let snapshot=await getDocs(query(collection(db,'pacientes'),where('code','==',code)));
   let item=snapshot.docs[0];
   if(!item){
@@ -1170,9 +1195,9 @@ async function openAppointmentHistory(record){
  const patient=patientData(record);const dialog=document.querySelector('#appointmentHistoryDialog');document.querySelector('#historyPatientTitle').textContent=patient.patient||'Paciente';document.querySelector('#historyPatientMeta').textContent=`Código: ${patient.code||'não informado'}`;
  ['historyPast','historyMissed','historyFuture'].forEach(id=>document.querySelector('#'+id).innerHTML='<p class="history-empty">Carregando...</p>');dialog.showModal();
  try{
-  const searches=[];if(patient.code)searches.push(getDocs(query(collection(db,'agendamentos'),where('code','==',String(patient.code)))));
-  if(patient.patient)searches.push(getDocs(query(collection(db,'agendamentos'),where('patient','==',patient.patient))));
-  const snapshots=await Promise.all(searches);const records=new Map();snapshots.forEach(snapshot=>snapshot.docs.forEach(item=>records.set(item.id,{id:item.id,...item.data()})));
+  const searches=[];const provisional=!patient.patientId&&!patient.patientDocId&&/^0+$/.test(String(patient.code||''));if(hasPermanentPatientCode(patient.code))searches.push(getDocs(query(collection(db,'agendamentos'),where('code','==',String(patient.code)))));
+  if(patient.patient&&!provisional)searches.push(getDocs(query(collection(db,'agendamentos'),where('patient','==',patient.patient))));
+  const snapshots=await Promise.all(searches);const records=new Map();if(provisional&&record.id)records.set(record.id,{...record});snapshots.forEach(snapshot=>snapshot.docs.forEach(item=>records.set(item.id,{id:item.id,...item.data()})));
   const now=new Date();const all=[...records.values()].filter(item=>!item.locked).sort((a,b)=>appointmentMoment(b)-appointmentMoment(a));
   const missed=all.filter(item=>appointmentMoment(item)<now&&!item.present&&!item.cancelled);
   const past=all.filter(item=>appointmentMoment(item)<now&&!missed.includes(item));
@@ -1259,9 +1284,14 @@ document.querySelectorAll('#closeAppointment,#cancelAppointment').forEach(button
 appointmentForm.addEventListener('submit',async event=>{
  event.preventDefault();
  if(!appointmentForm.elements.appointmentId.value&&therapists.some(p=>p.active===false&&p.name===document.querySelector('#agendaProfessional').value)){showToast('Reative o profissional para criar novos agendamentos.');return;}
- if(!appointmentSelectedPatient){const found=await findAppointmentPatient();if(!found){showToast('Pesquise e selecione um paciente cadastrado antes de salvar.','warning');appointmentForm.elements.patientSearch.focus();return}}
+ const allowsProvisional=appointmentAllowsProvisional();
+ if(!appointmentSelectedPatient&&!allowsProvisional){const found=await findAppointmentPatient();if(!found){showToast('Pesquise e selecione um paciente cadastrado antes de salvar.','warning');appointmentForm.elements.patientSearch.focus();return}}
+ const provisional=allowsProvisional&&!selectedAppointmentPatientRegistered();
+ if(provisional&&!appointmentForm.elements.patient.value.trim()){showToast('Informe o nome do paciente para reservar a avaliação.','warning');appointmentForm.elements.patient.focus();return}
+ if(provisional){clearTimeout(appointmentCodeTimer);appointmentPatientSearchVersion++}
+
  const data=new FormData(appointmentForm);const id=data.get('appointmentId');const previous=appointments.find(item=>item.id===id);
- const payload={professional:document.querySelector('#agendaProfessional').value,date:dateKey(selectedDate),time:data.get('time'),column:Number(data.get('column')),patient:data.get('patient').trim(),patientId:data.get('patientId')||appointmentSelectedPatient?.patientDocId||appointmentSelectedPatient?.id||'',code:data.get('code').trim(),birthDate:appointmentSelectedPatient?.birthDate||'',agreement:data.get('agreement')||'Particular',treatment:data.get('treatment').trim(),billed:previous?.billed===true,present:previous?.present===true,fit:appointmentContext==='encaixar'||previous?.fit===true,updatedAt:serverTimestamp()};
+ const payload={professional:document.querySelector('#agendaProfessional').value,date:dateKey(selectedDate),time:data.get('time'),column:Number(data.get('column')),patient:data.get('patient').trim(),patientId:provisional?'':data.get('patientId')||appointmentSelectedPatient?.patientDocId||appointmentSelectedPatient?.id||'',code:provisional?'0':data.get('code').trim(),provisionalPatient:provisional,birthDate:provisional?birthDateToIso(data.get('birthDate'))||'':appointmentSelectedPatient?.birthDate||'',agreement:data.get('agreement')||(provisional?'Não informado':'Particular'),treatment:data.get('treatment').trim(),billed:previous?.billed===true,present:previous?.present===true,fit:appointmentContext==='encaixar'||previous?.fit===true,updatedAt:serverTimestamp()};
  Object.assign(payload,appointmentPatientMetadata(appointmentSelectedPatient||{},previous||{}));
  const button=appointmentForm.querySelector('[type="submit"]');button.disabled=true;
  try{if(id)await updateDoc(doc(db,'agendamentos',id),payload);else await addDoc(collection(db,'agendamentos'),{...payload,createdAt:serverTimestamp()});appointmentDialog.close();showToast(appointmentContext==='encaixar'?'Encaixe salvo.':'Agendamento salvo.');resetAgendaMode()}
@@ -1366,7 +1396,7 @@ async function welcomeApoioAdmin(user){
  ]);
  await wait(900);
  if(!popup.open||!isCurrent())return;
- const patients=agenda.status==='fulfilled'?new Set(agenda.value.docs.map(doc=>doc.data()).filter(a=>a.patient&&!a.cancelled&&!a.locked).map(a=>String(a.patientId||a.code||a.patient).trim().toLowerCase())).size:null;
+ const patients=agenda.status==='fulfilled'?new Set(agenda.value.docs.map(doc=>doc.data()).filter(a=>a.patient&&!a.cancelled&&!a.locked).map(a=>String(a.patientId||(String(a.code||'')!=='0'?a.code:null)||a.patient).trim().toLowerCase())).size:null;
  const total=pending.status==='fulfilled'?pending.value.size:null;
  await fade([{opacity:1},{opacity:0}]);
  if(!popup.open||!isCurrent())return;
@@ -1715,7 +1745,7 @@ async function openIndividualAccess(user,profile){
  function renderWelcome(){
   const today=todayKey();
   const scheduled=ownAppointments.filter(item=>item.date===today&&item.patient&&!item.cancelled&&!item.locked);
-  const patients=new Set(scheduled.map(item=>item.patientId||item.code||String(item.patient).trim().toLocaleLowerCase('pt-BR'))).size;
+  const patients=new Set(scheduled.map(item=>item.patientId||(String(item.code||'')!=='0'?item.code:null)||String(item.patient).trim().toLocaleLowerCase('pt-BR'))).size;
   const pending=ownReports.filter(report=>['aguardando','confeccao'].includes(report.status)).length;
   const patientTotal=agendaLoaded?patients:'—',reportTotal=reportsLoaded?pending:'—';
   greeting.textContent='Hoje, dia '+reportBrDate(today)+', você tem '+patientTotal+' pacientes agendados e '+reportTotal+' relatórios a fazer.';

@@ -17,7 +17,7 @@
   <link rel="apple-touch-icon" href="assets/apflow-app-icon.svg?v=20261112-01">
   <link rel="stylesheet" href="styles.css?v=20261112-01">
   <link rel="stylesheet" href="login.css?v=20261111-01">
-  <link rel="stylesheet" href="app-pages.css?v=20261217-03">
+  <link rel="stylesheet" href="app-pages.css?v=20261217-04">
   <link rel="stylesheet" href="icons.css">
 <style>
 .report-metric-search{position:relative;min-width:0}
@@ -27,7 +27,7 @@
 #clinicalStartDialog .dialog-actions{flex-wrap:wrap}
 </style>
 <style>#clinicalReportForm :is(textarea[name="hd"],textarea[name="clinicalItem"],textarea[name="evolution"]):focus::placeholder{opacity:0}</style>
-  <link rel="stylesheet" href="patient-evolution.css?v=20261217-03">
+  <link rel="stylesheet" href="patient-evolution.css?v=20261217-04">
 </head>
 <body>
   <header class="app-header">
@@ -374,7 +374,7 @@
       <div class="dialog-head"><div><p class="eyebrow">AGENDA DE FISIOTERAPIA</p><h2 id="appointmentTitle">Agendar paciente</h2></div><button class="icon-button" type="button" id="closeAppointment" aria-label="Fechar">×</button></div>
       <input name="appointmentId" type="hidden"><input name="time" type="hidden"><input name="column" type="hidden"><input name="patientId" type="hidden">
       <div class="form-grid appointment-patient-grid">
-        <input name="code" type="hidden"><label class="full appointment-code-field">Localizar paciente *<input name="patientSearch" required autocomplete="off" placeholder="Nome, código, CPF, data de nascimento ou RG" aria-describedby="appointmentPatientStatus"></label>
+        <input name="code" type="hidden"><label class="full appointment-code-field"><span id="appointmentPatientSearchLabel">Localizar paciente *</span><input name="patientSearch" required autocomplete="off" placeholder="Nome, código, CPF, data de nascimento ou RG" aria-describedby="appointmentPatientStatus"></label>
         <p class="appointment-patient-status full" id="appointmentPatientStatus" role="status">Pesquise por nome, código, CPF, data de nascimento ou RG.</p><div id="appointmentPatientResults" class="appointment-patient-results full" role="group" aria-label="Pacientes encontrados" hidden></div>
         <label class="full">Nome do paciente *<input name="patient" required readonly></label>
         <label>Data de nascimento<input name="birthDate" readonly placeholder="dd/mm/aaaa"></label>
@@ -705,7 +705,7 @@
       </div>
     </div>
   </section>
-  <script type="module" src="script.js?v=20261217-03"></script>
+  <script type="module" src="script.js?v=20261217-04"></script>
 <!-- publicação: calendário sem semana excedente 2026-11-10-04 -->
 <datalist id="reportProfessionalOptions"></datalist>
 </body>

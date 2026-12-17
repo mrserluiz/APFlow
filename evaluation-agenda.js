@@ -1,9 +1,9 @@
-import {agendaTimes,isEvaluationAgenda} from './agenda-settings.js?v=20261217-03';
+import {agendaTimes,isEvaluationAgenda} from './agenda-settings.js?v=20261217-04';
 export {isEvaluationAgenda};
 export const evaluationAgendaTimes=agendaTimes;
 export function appointmentPatientMetadata(patient={},previous={}){
  const selectedId=patient.patientDocId||patient.patientId||patient.id,previousId=previous.patientId;
- const samePatient=selectedId&&previousId?String(selectedId)===String(previousId):Boolean(patient.code&&previous.code&&String(patient.code)===String(previous.code));
+ const samePatient=selectedId&&previousId?String(selectedId)===String(previousId):Boolean(patient.code&&previous.code&&!/^0+$/.test(String(patient.code))&&String(patient.code)===String(previous.code));
  return {medicalRecord:String(patient.medicalRecord??(samePatient?previous.medicalRecord:'')??''),lastVisit:patient.lastVisit??(samePatient?previous.lastVisit:'')??''};
 }
 function cell(row,value,className){const td=document.createElement('td');td.textContent=value??'';if(className)td.className=className;row.append(td);return td}
@@ -27,7 +27,7 @@ export function renderEvaluationAgenda(root,records,day,profile={},options={}){
    cell(row,time,'evaluation-time');cell(row,item?.locked?'🔒 HORÁRIO TRAVADO':item?.patient||'Horário livre','evaluation-patient');
    const presence=cell(row,item?.patient&&item.present?'✅':'','evaluation-status');presence.setAttribute('aria-label',item?.patient?(item.present?'Presença confirmada':'Presença não confirmada'):'');
    const billed=cell(row,item?.patient&&item.billed?'💼':'','evaluation-status');billed.setAttribute('aria-label',item?.patient?(item.billed?'Atendimento cobrado':'Atendimento não cobrado'):'');
-   cell(row,item?.agreement||'');cell(row,item?.treatment||'');cell(row,item?.patient?displayDate(item.lastVisit):'');const record=cell(row,item?.patient?(item.medicalRecord||'—'):'');if(item?.code)record.title='Código do paciente: '+item.code;
+   cell(row,item?.agreement||'');cell(row,item?.treatment||'');cell(row,item?.patient?displayDate(item.lastVisit):'');const record=cell(row,item?.patient?(item.medicalRecord||((item.provisionalPatient||(!item.patientId&&/^0+$/.test(String(item.code||''))))?'0':'—')):'');if(item?.code)record.title='Código do paciente: '+item.code;
    const enabled=Boolean(options.onActivate)&&(!options.canActivate||options.canActivate(item));if(enabled){row.tabIndex=0;row.setAttribute('aria-label',time+' — '+(item?.locked?'Horário travado':item?.patient||'Horário livre'));row.addEventListener('click',()=>options.onActivate(time,column,item,row));row.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();options.onActivate(time,column,item,row)}});if(options.onDoubleActivate)row.addEventListener('dblclick',event=>{event.preventDefault();options.onDoubleActivate(time,column,item,row)})}
    body.append(row);
   }

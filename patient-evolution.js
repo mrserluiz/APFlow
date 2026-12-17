@@ -68,7 +68,7 @@ export function normalizedPainRegions(ids){return [...new Set((ids||[]).map(norm
 
 export function evolutionPatientKey(appointment){
  if(appointment.patientId&&!String(appointment.patientId).includes('/'))return 'id:'+appointment.patientId;
- if(appointment.code&&!String(appointment.code).includes('/'))return 'code:'+appointment.code;
+ if(appointment.code&&!/^0+$/.test(String(appointment.code).trim())&&!String(appointment.code).includes('/'))return 'code:'+appointment.code;
  return '';
 }
 let activeEvolutionDialog=null;
