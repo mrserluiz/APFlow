@@ -10,7 +10,8 @@
     "test:multi-rules": "firebase emulators:exec --config firebase.test.json --project demo-apflow-multi --only firestore \"node multi-agenda-rules.test.mjs\"",
     "test:evolution-ui": "node evolution-ui.test.mjs && node body-region-faces.test.mjs && node body-description-required.test.mjs && node body-coverage.test.mjs && node body-torso-boundary.test.mjs && node body-region-search.test.mjs",
     "test:evolution-integration": "node evolution-integration.test.cjs",
-    "test:evolution-rules": "firebase emulators:exec --config ../firebase.evolution-test.json --project demo-apflow-evolution --only firestore \"node evolution-rules.test.mjs\""
+    "test:evolution-rules": "firebase emulators:exec --config ../firebase.evolution-test.json --project demo-apflow-evolution --only firestore \"node evolution-rules.test.mjs\"",
+    "test:appointment-procedures": "node appointment-procedures.test.cjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "6.0.0",

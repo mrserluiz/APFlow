@@ -36,6 +36,7 @@ const defaultAuthorizationPortals=[{id:'orizon-brasil',name:'Orizon Brasil',url:
 let portals=[...defaultAuthorizationPortals];let portalsConnected=false;let currentUserIsAdmin=false;let currentUserRole='equipe';let adminFunctionsEnabled=true;let currentPortalUrl='';let activeClinicalReport=null;let pendingClinicalStart=null;let currentIndividualProfile=null;
 const defaultProcedures=['Médico','Cinesio Manhã','Eletro Manhã','Cinesio Tarde','Eletro Tarde','Acupuntura','RPG','Hidroterapia','Pilates','Uro-Ginecológica','Cirurgia','Osteopatia','Programa Longevidade','Massagem','Terapia Ocupacional','Quiropraxia'];
 let procedures=[...defaultProcedures];
+const clinicTreatmentTypes=['Fisioterapia','Geriátrica','Hidroterapia','Início plano','Labiríntica','Limpeza de pele','Massagem','Neurológica'];
 const defaultProfessionals=[
  {id:'vanessa',name:'Dra. Vanessa',profession:'Fisioterapeuta',scheduleGroup:'Cinesio Manhã',agendaColumns:5,isDefault:true},
  {id:'camila',name:'Dra. Camila',profession:'Fisioterapeuta',scheduleGroup:'Cinesio Manhã',agendaColumns:5,isDefault:true},
@@ -547,10 +548,33 @@ function connectPortals(){
  onSnapshot(query(collection(db,'portais'),orderBy('order')),snapshot=>{const saved=snapshot.docs.map(item=>({id:item.id,...item.data()})).filter(item=>item.active!==false);const savedKeys=new Set(saved.flatMap(item=>[String(item.name||'').toLowerCase(),String(item.url||'').toLowerCase()]));const defaults=defaultAuthorizationPortals.filter(item=>!savedKeys.has(item.name.toLowerCase())&&!savedKeys.has(item.url.toLowerCase()));portals=[...defaults,...saved].sort((a,b)=>(a.order||0)-(b.order||0));renderPortals()},error=>{console.error(error);portals=[...defaultAuthorizationPortals];renderPortals();showToast('Portal padrão carregado; não foi possível sincronizar outros portais.')});
 }
 function procedureName(person){return person.scheduleGroup||person.profession||'Fisioterapia'}
+
+function normalizeTreatmentSearch(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/\s+/g,' ').trim()}
+function appointmentTreatmentChoices(){
+ const names=new Map();[...clinicTreatmentTypes,...procedures].forEach(value=>{const name=String(value||'').trim(),key=normalizeTreatmentSearch(name);if(name&&!names.has(key))names.set(key,name)});
+ return [...names.values()].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+}
+function hideAppointmentTreatmentOptions(){
+ const input=document.querySelector('#appointmentForm [name="treatment"]'),list=document.querySelector('#appointmentTreatmentResults');if(list)list.hidden=true;input?.setAttribute('aria-expanded','false');
+}
+function renderAppointmentTreatmentOptions(){
+ const input=document.querySelector('#appointmentForm [name="treatment"]'),list=document.querySelector('#appointmentTreatmentResults');if(!input||!list)return;
+ const terms=normalizeTreatmentSearch(input.value).split(' ').filter(Boolean),matches=appointmentTreatmentChoices().filter(name=>terms.every(term=>normalizeTreatmentSearch(name).includes(term)));
+ list.replaceChildren();list.hidden=false;input.setAttribute('aria-expanded','true');
+ if(!matches.length){const empty=document.createElement('p');empty.textContent='Nenhum procedimento encontrado. Você pode digitar outro tratamento.';empty.setAttribute('role','presentation');list.append(empty);return}
+ matches.forEach(name=>{
+  const option=document.createElement('button');option.type='button';option.className='appointment-treatment-option';option.setAttribute('role','option');option.setAttribute('aria-selected',String(normalizeTreatmentSearch(name)===normalizeTreatmentSearch(input.value)));option.textContent=name;
+  option.onclick=()=>{input.value=name;input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();hideAppointmentTreatmentOptions()};
+  option.onkeydown=event=>{if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();const buttons=[...list.querySelectorAll('button')],index=buttons.indexOf(option);buttons[(index+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length]?.focus()}if(event.key==='Escape'){event.preventDefault();event.stopPropagation();input.focus();hideAppointmentTreatmentOptions()}};
+  list.append(option);
+ });
+}
+
 function renderProcedures(){
  const select=document.querySelector('#professionalProcedure');const previous=select?.value||'';
  if(select){select.innerHTML=procedures.map(name=>`<option value="${name}">${name}</option>`).join('');if(procedures.includes(previous))select.value=previous}
  const list=document.querySelector('#adminProcedureList');if(list){list.innerHTML='';procedures.forEach(name=>{const chip=document.createElement('span');chip.className='procedure-chip';chip.textContent=name;list.append(chip)})}
+ if(document.querySelector('#appointmentDialog')?.open&&document.querySelector('#appointmentForm [name="treatment"]')?.getAttribute('aria-expanded')==='true')renderAppointmentTreatmentOptions();
 }
 function renderTherapistCounts(){
  const root=document.querySelector('#professionalDirectoryGroups');if(!root)return;root.innerHTML='';
@@ -707,6 +731,15 @@ function renderAgenda(){
 }
 function connectAppointments(){const professional=document.querySelector('#agendaProfessional').value;selectedAgendaAppointment=null;if(stopAppointments)stopAppointments();appointments=[];if(!professional){renderAgenda();return}const acceptedNames=new Set(professionalStoredNames(professional));stopAppointments=onSnapshot(query(collection(db,'agendamentos'),where('date','==',dateKey(selectedDate))),snapshot=>{appointments=snapshot.docs.map(item=>({id:item.id,...item.data()})).filter(item=>acceptedNames.has(item.professional));renderAgenda()},error=>{console.error(error);appointments=[];renderAgenda();showToast('Publique as regras do Firestore para usar a agenda.')})}
 const appointmentDialog=document.querySelector('#appointmentDialog');const appointmentForm=document.querySelector('#appointmentForm');
+const appointmentTreatmentInput=appointmentForm.elements.treatment;
+appointmentTreatmentInput.addEventListener('input',renderAppointmentTreatmentOptions);
+appointmentTreatmentInput.addEventListener('focus',renderAppointmentTreatmentOptions);
+appointmentTreatmentInput.addEventListener('keydown',event=>{
+ if(event.key==='ArrowDown'){event.preventDefault();renderAppointmentTreatmentOptions();document.querySelector('#appointmentTreatmentResults button')?.focus()}
+ if(event.key==='Enter'&&!document.querySelector('#appointmentTreatmentResults').hidden){event.preventDefault();document.querySelector('#appointmentTreatmentResults button')?.click()}
+ if(event.key==='Escape'&&!document.querySelector('#appointmentTreatmentResults').hidden){event.preventDefault();event.stopPropagation();hideAppointmentTreatmentOptions()}
+});
+appointmentDialog.addEventListener('close',hideAppointmentTreatmentOptions);
 let appointmentSelectedPatient=null;let appointmentCodeTimer=null;
 let appointmentPatientDirectory=null;let appointmentPatientSearchVersion=0;
 const appointmentPatientResults=document.querySelector('#appointmentPatientResults');
@@ -786,7 +819,7 @@ function openAppointment(slot,appointment,context='agendar'){
   appointmentForm.elements.patientSearch.value=appointment.patient||appointment.code||'';
   const status=document.querySelector('#appointmentPatientStatus');status.textContent='Dados do paciente vinculados a este agendamento.';status.className='appointment-patient-status full found';
  }else clearAppointmentPatient();
- appointmentDialog.showModal();setTimeout(()=>appointmentForm.elements.patientSearch.focus(),50)
+ appointmentDialog.showModal();renderAppointmentTreatmentOptions();setTimeout(()=>appointmentForm.elements.patientSearch.focus(),50)
 }
 appointmentForm.elements.patientSearch.addEventListener('input',()=>{
  appointmentPatientSearchVersion++;appointmentPatientResults.replaceChildren();appointmentPatientResults.hidden=true;

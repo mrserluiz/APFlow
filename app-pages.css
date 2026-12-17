@@ -892,3 +892,8 @@ body.individual-session .individual-workspace{width:100%;max-width:none;margin:0
 .individual-demo-options{max-height:85dvh;overflow:auto}
 .individual-demo-actions{display:grid;gap:10px;margin:16px 0}
 .individual-demo-actions button{width:100%;min-height:44px;text-align:left}
+
+.appointment-treatment-field{min-width:0}.appointment-treatment-field>label{display:block;font-size:13px;font-weight:600}.appointment-treatment-field>small{display:block;color:#58707d;line-height:1.4;margin:6px 0}
+.appointment-treatment-results{max-height:180px;overflow-y:auto;overscroll-behavior:contain;border:1px solid #bfced8;border-radius:7px;background:#fff;margin-top:6px}
+.appointment-treatment-results[hidden]{display:none}.appointment-treatment-option{display:block;width:100%;min-height:42px;text-align:left;border:0;border-bottom:1px solid #e2eaf0;background:#fff;color:#274658;padding:10px 12px;font:inherit;cursor:pointer}
+.appointment-treatment-option:last-child{border-bottom:0}.appointment-treatment-option:hover,.appointment-treatment-option:focus-visible,.appointment-treatment-option[aria-selected=true]{background:#e3f1fa;outline:0;color:#174f70}.appointment-treatment-results p{margin:0;padding:10px 12px;font-size:13px;color:#58707d}
