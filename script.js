@@ -37,7 +37,7 @@ let selectPatientAfterRegistration=false;
 let therapists=[];
 let appointments=[];let stopAppointments=null;
 let evaluationPatientRecords=[];let evaluationIndexStops=[];let evaluationIndexSignature='';
-let agendaMode=null;let moveSource=null;let selectedAgendaAppointment=null;let pendingScheduleAction=null;let pendingChargeAppointment=null;let appointmentContext='agendar';
+let agendaSelectionScope='';let agendaMode=null;let moveSource=null;let selectedAgendaAppointment=null;let pendingScheduleAction=null;let pendingChargeAppointment=null;let appointmentContext='agendar';
 const defaultAuthorizationPortals=[{id:'orizon-brasil',name:'Orizon Brasil',url:'https://www.orizonbrasil.com.br/acesso-restrito.html',iconUrl:'',openMode:'internal',active:true,order:1,isDefault:true}];
 let portals=[...defaultAuthorizationPortals];let portalsConnected=false;let currentUserIsAdmin=false;let currentUserRole='equipe';let adminFunctionsEnabled=true;let currentPortalUrl='';let activeClinicalReport=null;let pendingClinicalStart=null;let currentIndividualProfile=null;
 const defaultProcedures=['Avaliações','Médico','Cinesio Manhã','Eletro Manhã','Cinesio Tarde','Eletro Tarde','Acupuntura','RPG','Hidroterapia','Pilates','Uro-Ginecológica','Cirurgia','Osteopatia','Programa Longevidade','Massagem','Terapia Ocupacional','Quiropraxia'];
@@ -743,10 +743,23 @@ document.addEventListener('pointerdown',event=>{
 });
 document.querySelector('#closeAgendaPrintOptions').addEventListener('click',()=>document.querySelector('#agendaPrintOptionsDialog').close());
 
+function selectedAgendaPatient(){
+ if(selectedAgendaAppointment)return {...selectedAgendaAppointment};
+ const selected=document.querySelector('#agendaSchedule [data-appointment-id].selected-patient');
+ return selected?appointments.find(item=>item.id===selected.dataset.appointmentId&&!item.cancelled&&!item.locked)||null:null;
+}
 function setAgendaMode(mode){
+ const selected=selectedAgendaPatient();
+ const applySelection=selected&&['desmarcar','remarcar','confirmar','cadastro','visualizacao','cobranca'].includes(mode);
+
  if((mode==='travar'||mode==='destravar')&&agendaMode===mode){resetAgendaMode();showToast('Modo Agendar reativado.');return}
  agendaMode=mode;if(agendaMode!=='remarcar')moveSource=null;
  document.querySelectorAll('[data-agenda-action]').forEach(button=>{const active=button.dataset.agendaAction===agendaMode;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active))});
+ if(applySelection){
+  if(mode==='remarcar'&&moveSource?.id===selected.id){renderAgenda();return}
+  void handleSlotClick({dataset:{time:selected.time,column:String(selected.column||1)}},selected);
+  return;
+ }
  renderAgenda();
  const instructions={agendar:'Selecione uma célula vazia para abrir o agendamento.',desmarcar:'Selecione o paciente que deseja desmarcar.',remarcar:'Selecione o paciente que será transferido.',encaixar:'Selecione uma das células vazias exibidas.',confirmar:'Selecione o paciente que está no local.',cadastro:'Selecione o paciente para abrir o cadastro.',cobranca:'Selecione o paciente que deseja cobrar.',visualizacao:'Selecione o paciente para consultar seu histórico.',travar:'Selecione a célula que deseja bloquear.',destravar:'Selecione uma célula com horário travado.'};
  if(agendaMode)showToast(instructions[agendaMode]||'Selecione uma célula da agenda.');
@@ -757,7 +770,7 @@ function resetAgendaMode(){
  renderAgenda();
 }
 async function handleSlotClick(slot,appointment){
- if(agendaMode==='remarcar'&&moveSource?.id===appointment?.id){resetAgendaMode();return}
+ if(agendaMode==='remarcar'&&moveSource&&appointment&&moveSource.id===appointment.id){resetAgendaMode();return}
  if(canOpenPatientEvolution(appointment)&&(!agendaMode||(agendaMode==='agendar'&&normalizedRole()!=='admin'))){await showPatientEvolution(appointment);return}
  if(!agendaMode)return;
  if(appointment?.locked){
@@ -822,7 +835,7 @@ async function handleSlotClick(slot,appointment){
  }
 }
 function createAgendaSlot(time,column,appointment,emptyLabel){
- const slot=document.createElement('button');slot.className=`appointment-slot column-${column}`;slot.type='button';slot.dataset.time=time;slot.dataset.column=column;
+ const slot=document.createElement('button');slot.className=`appointment-slot column-${column}`;slot.type='button';slot.dataset.time=time;slot.dataset.column=column;if(appointment?.id)slot.dataset.appointmentId=appointment.id;
  if(appointment?.locked){slot.classList.add('locked');slot.innerHTML=`<span class="slot-time">${time.replace(':','h')}</span><span class="slot-empty"><b>🔒 HORÁRIO TRAVADO</b></span>`}
  else if(appointment){slot.classList.add('occupied');if(moveSource?.id===appointment.id)slot.classList.add('move-source');if(selectedAgendaAppointment?.id===appointment.id)slot.classList.add('selected-patient');slot.innerHTML=`<span class="slot-time">${time.replace(':','h')}</span><span class="patient-name">${appointment.patient}</span><small>${appointment.agreement||''}</small><small>${appointment.treatment||''}</small><small>Nº ${appointment.code||''}</small><span class="patient-actions">${appointment.billed?'💼':''} ${appointment.present?'✅':''}</span>`}
  else slot.innerHTML=`<span class="slot-time">${time.replace(':','h')}</span><span class="slot-empty">${emptyLabel}</span>`;
@@ -836,7 +849,7 @@ function renderAgenda(){
  if(isListAgenda(professional||{name:selectedName})){
   root.classList.add('evaluation-agenda-root');
   renderEvaluationAgenda(root,appointments,dateKey(selectedDate),professional,{storageNamespace:auth.currentUser?.uid||'staff',evaluationPatients:evaluationPatientRecords,onActivate:(time,column,item,row)=>handleSlotClick(row,item),onDoubleActivate:(time,column,item,row)=>{if(item?.locked)return;if(item){if(!canOpenPatientEvolution(item))openPatientRecord(item)}else openAppointment(row,null,'agendar')}});
-  root.querySelectorAll('tbody tr').forEach(row=>{const item=appointments.find(item=>item.date===dateKey(selectedDate)&&item.time===row.dataset.time&&Number(item.column||1)===Number(row.dataset.column||1)&&!item.cancelled);row.classList.toggle('selected-patient',Boolean(item&&item.id===selectedAgendaAppointment?.id));row.classList.toggle('move-source',Boolean(item&&item.id===moveSource?.id))});
+  root.querySelectorAll('tbody tr').forEach(row=>{const item=appointments.find(item=>item.date===dateKey(selectedDate)&&item.time===row.dataset.time&&Number(item.column||1)===Number(row.dataset.column||1)&&!item.cancelled);if(item?.id)row.dataset.appointmentId=item.id;row.classList.toggle('selected-patient',Boolean(item&&item.id===selectedAgendaAppointment?.id));row.classList.toggle('move-source',Boolean(item&&item.id===moveSource?.id))});
   return;
  }
  const allowedPeriods=professional?.scheduleGroup?.includes('Manhã')?['manha']:professional?.scheduleGroup?.includes('Tarde')?['tarde']:['manha','tarde'];
@@ -852,7 +865,7 @@ function renderAgenda(){
   slots.forEach(time=>{const row=document.createElement('div');row.className='schedule-row';for(let column=1;column<=columns;column++){const appointment=activeAppointments.find(item=>item.time===time&&Number(item.column)===column);row.append(createAgendaSlot(time,column,appointment,agendaMode?'Clique para selecionar':'Dois cliques para agendar'))}root.append(row)});
  });
 }
-function connectAppointments(){const professional=document.querySelector('#agendaProfessional').value;selectedAgendaAppointment=null;if(stopAppointments)stopAppointments();appointments=[];if(!professional){renderAgenda();return}const acceptedNames=new Set(professionalStoredNames(professional));stopAppointments=onSnapshot(query(collection(db,'agendamentos'),where('date','==',dateKey(selectedDate))),snapshot=>{appointments=snapshot.docs.map(item=>({id:item.id,...item.data()})).filter(item=>acceptedNames.has(item.professional));renderAgenda()},error=>{console.error(error);appointments=[];renderAgenda();showToast('Publique as regras do Firestore para usar a agenda.')})}
+function connectAppointments(){const professional=document.querySelector('#agendaProfessional').value;const scope=professional+'|'+dateKey(selectedDate);if(agendaSelectionScope!==scope)selectedAgendaAppointment=null;agendaSelectionScope=scope;if(stopAppointments)stopAppointments();appointments=[];if(!professional){renderAgenda();return}const acceptedNames=new Set(professionalStoredNames(professional));stopAppointments=onSnapshot(query(collection(db,'agendamentos'),where('date','==',dateKey(selectedDate))),snapshot=>{appointments=snapshot.docs.map(item=>({id:item.id,...item.data()})).filter(item=>acceptedNames.has(item.professional));if(selectedAgendaAppointment){const current=appointments.find(item=>item.id===selectedAgendaAppointment.id&&!item.cancelled&&!item.locked);selectedAgendaAppointment=current?{...current}:null}renderAgenda()},error=>{console.error(error);appointments=[];renderAgenda();showToast('Publique as regras do Firestore para usar a agenda.')})}
 const appointmentDialog=document.querySelector('#appointmentDialog');const appointmentForm=document.querySelector('#appointmentForm');
 const appointmentTreatmentInput=appointmentForm.elements.treatment;
 appointmentTreatmentInput.addEventListener('input',renderAppointmentTreatmentOptions);
@@ -1205,10 +1218,7 @@ document.querySelectorAll('[data-agenda-action]').forEach(button=>button.addEven
  }
  if(['agendar','desmarcar','remarcar','encaixar','confirmar','travar','destravar','cadastro','visualizacao','cobranca'].includes(action)){
   if(!document.querySelector('#agendaProfessional').value){showToast('Selecione primeiro um profissional.');return}
-  const selected=selectedAgendaAppointment?{...selectedAgendaAppointment}:null;
-  setAgendaMode(action);
-  if(selected&&['desmarcar','remarcar','confirmar','visualizacao','cobranca'].includes(action))void handleSlotClick({dataset:{time:selected.time,column:String(selected.column||1)}},selected);
-  return
+  setAgendaMode(action);return
  }
  showToast(button.textContent.trim()+': função em preparação.')
 }));
