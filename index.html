@@ -17,7 +17,7 @@
   <link rel="apple-touch-icon" href="assets/apflow-app-icon.svg?v=20261112-01">
   <link rel="stylesheet" href="styles.css?v=20261112-01">
   <link rel="stylesheet" href="login.css?v=20261111-01">
-  <link rel="stylesheet" href="app-pages.css?v=20261217-08">
+  <link rel="stylesheet" href="app-pages.css?v=20261217-09">
   <link rel="stylesheet" href="icons.css">
 <style>
 .report-metric-search{position:relative;min-width:0}
@@ -27,7 +27,7 @@
 #clinicalStartDialog .dialog-actions{flex-wrap:wrap}
 </style>
 <style>#clinicalReportForm :is(textarea[name="hd"],textarea[name="clinicalItem"],textarea[name="evolution"]):focus::placeholder{opacity:0}</style>
-  <link rel="stylesheet" href="patient-evolution.css?v=20261217-08">
+  <link rel="stylesheet" href="patient-evolution.css?v=20261217-09">
 </head>
 <body>
   <header class="app-header">
@@ -585,6 +585,18 @@
             <div class="procedure-chips" id="adminProcedureList"></div>
           </div>
           <div class="admin-creation-block">
+            <h4>Procedimentos do agendamento</h4>
+            <p>Adicione ou edite os tipos de tratamento. As alterações valem para novas escolhas; o histórico dos agendamentos é preservado.</p>
+            <form id="treatmentCatalogForm" class="procedure-form">
+              <input name="recordId" type="hidden"><input name="baseName" type="hidden">
+              <label>Nome do procedimento<input name="name" required maxlength="80" placeholder="Ex.: Terapia manual"></label>
+              <button class="secondary" type="submit">Adicionar procedimento</button>
+              <button class="secondary" type="button" id="cancelTreatmentCatalogEdit">Cancelar edição</button>
+            </form>
+            <label>Pesquisar procedimentos<input id="adminTreatmentSearch" type="search" placeholder="Digite para filtrar"></label>
+            <div id="adminTreatmentList" class="admin-treatment-list"></div>
+          </div>
+          <div class="admin-creation-block">
             <h4>Novo profissional</h4>
             <form id="therapistForm" class="professional-form">
               <label>Nome completo<input name="name" required placeholder="Nome do profissional"></label>
@@ -706,7 +718,7 @@
       </div>
     </div>
   </section>
-  <script type="module" src="script.js?v=20261217-08"></script>
+  <script type="module" src="script.js?v=20261217-09"></script>
 <!-- publicação: calendário sem semana excedente 2026-11-10-04 -->
 <datalist id="reportProfessionalOptions"></datalist>
 </body>

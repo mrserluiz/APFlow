@@ -41,7 +41,8 @@ const defaultAuthorizationPortals=[{id:'orizon-brasil',name:'Orizon Brasil',url:
 let portals=[...defaultAuthorizationPortals];let portalsConnected=false;let currentUserIsAdmin=false;let currentUserRole='equipe';let adminFunctionsEnabled=true;let currentPortalUrl='';let activeClinicalReport=null;let pendingClinicalStart=null;let currentIndividualProfile=null;
 const defaultProcedures=['Avaliações','Médico','Cinesio Manhã','Eletro Manhã','Cinesio Tarde','Eletro Tarde','Acupuntura','RPG','Hidroterapia','Pilates','Uro-Ginecológica','Cirurgia','Osteopatia','Programa Longevidade','Massagem','Terapia Ocupacional','Quiropraxia'];
 let procedures=[...defaultProcedures];
-const clinicTreatmentTypes=['Fisioterapia','Geriátrica','Hidroterapia','Início plano','Labiríntica','Limpeza de pele','Massagem','Neurológica'];
+const clinicTreatmentTypes=["Aurículo","Aval - Acup","Aval - C.A","Aval - Dinamômetro","Aval - Facial","Aval - Fisio","Aval - Hidro","Aval - Labirin","Aval - Neuro","Aval - Prior","Aval - Quiro","Aval - Resp","Aval - RPG","Aval - Sacro","Aval - T.O","Aval - Uro","Aval - Prog Orto","Cirurgia","Clínica Geral","Coluna Ativa","Curativo/Medica","Disponível","Drenagem","Drenagem Facial","Experimental","Falta Fisio","Fisio Facial","Fisio T.O","Fisio/Domicílio","Fisioterapia","Geriátrica","Hidroterapia","Início plano","Labiríntica","Limpeza de pele","Massagem","Neurológica","P Musculação Terape","Pilates","Plano Evolução","Prioritário","Prog Longevidade","Quiropraxia","Reav - Hidro","Reav - Neur","Reav - Prior","Reav - Resp","Reav - RPG","Reav - T.O","Reav - Uro","Reavaliação","Reposição","Respiratório","Ret. Autorizado","RPG","Terapia Manual","Travado","Urológica"];
+let treatmentCatalogRecords=[];
 const defaultProfessionals=[
  {id:'avaliacao',name:'Avaliação',profession:'Avaliação',scheduleGroup:'Avaliações',agendaColumns:4,isDefault:true},
  {id:'vanessa',name:'Dra. Vanessa',profession:'Fisioterapeuta',scheduleGroup:'Cinesio Manhã',agendaColumns:5,isDefault:true},
@@ -555,9 +556,37 @@ function connectPortals(){
 }
 function procedureName(person){return person.scheduleGroup||person.profession||'Fisioterapia'}
 
+function renderTreatmentCatalog(){
+ const list=document.querySelector('#adminTreatmentList');if(!list)return;list.replaceChildren();
+ const term=normalizeTreatmentSearch(document.querySelector('#adminTreatmentSearch')?.value||'');
+ for(const name of appointmentTreatmentChoices().filter(name=>normalizeTreatmentSearch(name).includes(term))){
+  const row=document.createElement('div');row.className='admin-treatment-row';const title=document.createElement('span');title.textContent=name;
+  const edit=document.createElement('button');edit.type='button';edit.className='secondary';edit.textContent='Editar';edit.onclick=()=>{
+   if(!currentUserIsAdmin||!adminFunctionsEnabled)return;
+   const record=treatmentCatalogRecords.find(item=>normalizeTreatmentSearch(item.name)===normalizeTreatmentSearch(name)),form=document.querySelector('#treatmentCatalogForm');
+   form.elements.recordId.value=record?.id||'';form.elements.baseName.value=record?.baseName||name;form.elements.name.value=name;form.elements.name.focus();form.querySelector('button[type="submit"]').textContent='Salvar alteração';
+  };row.append(title,edit);list.append(row);
+ }
+}
+document.querySelector('#adminTreatmentSearch').addEventListener('input',renderTreatmentCatalog);
+document.querySelector('#cancelTreatmentCatalogEdit').addEventListener('click',()=>{const form=document.querySelector('#treatmentCatalogForm');form.reset();form.querySelector('button[type="submit"]').textContent='Adicionar procedimento'});
+document.querySelector('#treatmentCatalogForm').addEventListener('submit',async event=>{
+ event.preventDefault();if(!auth.currentUser||!currentUserIsAdmin||!adminFunctionsEnabled){showToast('Somente o administrador pode alterar procedimentos.');return}
+ const form=event.currentTarget,name=form.elements.name.value.trim(),baseName=form.elements.baseName.value,id=form.elements.recordId.value,button=form.querySelector('button[type="submit"]');
+ if(!name)return;
+ if(appointmentTreatmentChoices().some(item=>normalizeTreatmentSearch(item)===normalizeTreatmentSearch(name)&&normalizeTreatmentSearch(item)!==normalizeTreatmentSearch(baseName))){showToast('Este procedimento já existe.');return}
+ button.disabled=true;
+ try{
+  const payload={name,kind:'appointment-treatment',active:true,baseName,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid};
+  if(id||baseName)await setDoc(doc(db,'procedimentos',id||'treatment-'+encodeURIComponent(normalizeTreatmentSearch(baseName))),payload,{merge:true});
+  else await addDoc(collection(db,'procedimentos'),{...payload,createdAt:serverTimestamp(),createdBy:auth.currentUser.uid});
+  form.reset();button.textContent='Adicionar procedimento';showToast('Procedimento salvo. Os agendamentos existentes foram preservados.');
+ }catch(error){console.error(error);showToast('Não foi possível salvar o procedimento. Confira o acesso de administrador.')}finally{button.disabled=false}
+});
+
 function normalizeTreatmentSearch(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/\s+/g,' ').trim()}
 function appointmentTreatmentChoices(){
- const names=new Map();[...clinicTreatmentTypes,...procedures].forEach(value=>{const name=String(value||'').trim(),key=normalizeTreatmentSearch(name);if(name&&!names.has(key))names.set(key,name)});
+ const names=new Map(),overrides=new Set(treatmentCatalogRecords.map(item=>normalizeTreatmentSearch(item.baseName||'')));[...clinicTreatmentTypes,...procedures].filter(name=>!overrides.has(normalizeTreatmentSearch(name))).concat(treatmentCatalogRecords.filter(item=>item.active!==false).map(item=>item.name)).forEach(value=>{const name=String(value||'').trim(),key=normalizeTreatmentSearch(name);if(name&&!names.has(key))names.set(key,name)});
  return [...names.values()].sort((a,b)=>a.localeCompare(b,'pt-BR'));
 }
 function hideAppointmentTreatmentOptions(){
@@ -576,7 +605,10 @@ function renderAppointmentTreatmentOptions(){
  });
 }
 
+
+
 function renderProcedures(){
+ renderTreatmentCatalog();
  const select=document.querySelector('#professionalProcedure');const previous=select?.value||'';
  if(select){select.innerHTML=procedures.map(name=>`<option value="${name}">${name}</option>`).join('');if(procedures.includes(previous))select.value=previous}
  const list=document.querySelector('#adminProcedureList');if(list){list.innerHTML='';procedures.forEach(name=>{const chip=document.createElement('span');chip.className='procedure-chip';chip.textContent=name;list.append(chip)})}
@@ -785,6 +817,8 @@ const appointmentDialog=document.querySelector('#appointmentDialog');const appoi
 const appointmentTreatmentInput=appointmentForm.elements.treatment;
 appointmentTreatmentInput.addEventListener('input',renderAppointmentTreatmentOptions);
 appointmentTreatmentInput.addEventListener('focus',renderAppointmentTreatmentOptions);
+appointmentTreatmentInput.addEventListener('click',renderAppointmentTreatmentOptions);
+document.addEventListener('click',event=>{if(!event.target.closest('.appointment-treatment-field'))hideAppointmentTreatmentOptions()});
 appointmentTreatmentInput.addEventListener('keydown',event=>{
  if(event.key==='ArrowDown'){event.preventDefault();renderAppointmentTreatmentOptions();document.querySelector('#appointmentTreatmentResults button')?.focus()}
  if(event.key==='Enter'&&!document.querySelector('#appointmentTreatmentResults').hidden){event.preventDefault();document.querySelector('#appointmentTreatmentResults button')?.click()}
@@ -892,7 +926,7 @@ function openAppointment(slot,appointment,context='agendar'){
  }else clearAppointmentPatient();
  syncAppointmentPatientMode();
  if(appointmentAllowsProvisional()&&!selectedAppointmentPatientRegistered()){const status=document.querySelector('#appointmentPatientStatus');status.textContent='Avaliação sem cadastro: código 0. Vincule o cadastro definitivo quando disponível.';status.className='appointment-patient-status full'}
- appointmentDialog.showModal();renderAppointmentTreatmentOptions();setTimeout(()=>{if(appointmentAllowsProvisional()&&!selectedAppointmentPatientRegistered())appointmentForm.elements.patient.focus();else appointmentForm.elements.patientSearch.focus()},50)
+ appointmentDialog.showModal();hideAppointmentTreatmentOptions();setTimeout(()=>{if(appointmentAllowsProvisional()&&!selectedAppointmentPatientRegistered())appointmentForm.elements.patient.focus();else appointmentForm.elements.patientSearch.focus()},50)
 }
 appointmentForm.elements.patient.addEventListener('input',()=>{
  if(!appointmentAllowsProvisional()||appointmentForm.elements.patient.readOnly)return;
@@ -1935,7 +1969,8 @@ onAuthStateChanged(auth,user=>{if(registrationInProgress)return;if(user)void rou
 
 function connectProcedures(){
  onSnapshot(query(collection(db,'procedimentos'),orderBy('name')),snapshot=>{
-  const saved=snapshot.docs.map(item=>String(item.data().name||'').trim()).filter(Boolean);
+  treatmentCatalogRecords=snapshot.docs.filter(item=>item.data().kind==='appointment-treatment').map(item=>({id:item.id,...item.data()}));
+  const saved=snapshot.docs.filter(item=>item.data().kind!=='appointment-treatment').map(item=>String(item.data().name||'').trim()).filter(Boolean);
   procedures=[...defaultProcedures,...saved.filter(name=>!defaultProcedures.some(base=>base.toLocaleLowerCase('pt-BR')===name.toLocaleLowerCase('pt-BR')))];renderProcedures();renderTherapistCounts()
  },error=>{console.error(error);procedures=[...defaultProcedures];renderProcedures();renderTherapistCounts()})
 }
