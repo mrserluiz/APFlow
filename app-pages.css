@@ -923,3 +923,11 @@ body.individual-session .individual-workspace{width:100%;max-width:none;margin:0
 .evaluation-patient-name,.evaluation-agenda-table .evaluation-occupied .evaluation-patient.evaluation-patient-name{color:#8a2590!important}
 
 .evaluation-list-scroll{overscroll-behavior:contain}
+
+.appointment-agreement-picker{min-width:0}
+.appointment-agreement-picker label{display:grid;gap:6px}
+.appointment-agreement-results{max-height:190px;overflow:auto;overscroll-behavior:contain;margin-top:6px;border:1px solid #bfced6;border-radius:8px;background:#fff}
+.appointment-agreement-results[hidden]{display:none}
+.appointment-agreement-results button{display:block;width:100%;text-align:left;padding:11px 13px;border:0;border-bottom:1px solid #e0e7eb;background:#fff;color:#294b5f;font:inherit;cursor:pointer}
+.appointment-agreement-results button:hover,.appointment-agreement-results button:focus-visible{background:#e4f1f8}
+.appointment-agreement-results p{padding:10px;margin:0;color:#657880}
