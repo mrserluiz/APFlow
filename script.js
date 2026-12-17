@@ -1,5 +1,5 @@
-import { agendaConfiguration, agendaTimes, agendaSlotGroups, isListAgenda, openAgendaSettings, agendaProfilePatch } from './agenda-settings.js?v=20261217-02';
-import { isEvaluationAgenda, evaluationAgendaTimes, renderEvaluationAgenda, appointmentPatientMetadata } from './evaluation-agenda.js?v=20261217-02';
+import { agendaConfiguration, agendaTimes, agendaSlotGroups, isListAgenda, openAgendaSettings, agendaProfilePatch } from './agenda-settings.js?v=20261217-03';
+import { isEvaluationAgenda, evaluationAgendaTimes, renderEvaluationAgenda, appointmentPatientMetadata } from './evaluation-agenda.js?v=20261217-03';
 import { openPatientEvolution } from './patient-evolution.js?v=20261216-14';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js';
 import { getAnalytics, isSupported } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-analytics.js';

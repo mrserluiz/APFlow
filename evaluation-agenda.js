@@ -1,4 +1,4 @@
-import {agendaTimes,isEvaluationAgenda} from './agenda-settings.js?v=20261217-02';
+import {agendaTimes,isEvaluationAgenda} from './agenda-settings.js?v=20261217-03';
 export {isEvaluationAgenda};
 export const evaluationAgendaTimes=agendaTimes;
 export function appointmentPatientMetadata(patient={},previous={}){
@@ -8,9 +8,16 @@ export function appointmentPatientMetadata(patient={},previous={}){
 }
 function cell(row,value,className){const td=document.createElement('td');td.textContent=value??'';if(className)td.className=className;row.append(td);return td}
 function displayDate(value){const raw=String(value||'').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(raw)?raw.split('-').reverse().join('/'):raw||'—'}
+const selectedEvaluationPeriods=new WeakMap();
 export function renderEvaluationAgenda(root,records,day,profile={},options={}){
  const active=records.filter(item=>item.date===day&&!item.cancelled&&(item.patient||item.locked===true));
  const times=[...new Set([...evaluationAgendaTimes(profile),...active.map(item=>String(item.time||'')).filter(time=>/^\d{2}:\d{2}$/.test(time))])].sort();
+ const agendaKey=profile.professionalName||profile.name||profile.id||'agenda';
+ let preferences=selectedEvaluationPeriods.get(root);if(!preferences){preferences=new Map();selectedEvaluationPeriods.set(root,preferences)}
+ const available={manha:times.some(time=>time<'12:00'),tarde:times.some(time=>time>='12:00')};
+ let selected=preferences.get(agendaKey);if(!selected||!available[selected])selected=available.manha?'manha':'tarde';preferences.set(agendaKey,selected);
+ const tabs=document.createElement('div');tabs.className='evaluation-period-tabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Período da agenda');
+ const periodButtons={};for(const [period,label] of [['manha','Manhã'],['tarde','Tarde']]){const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=label;button.disabled=!available[period];button.onclick=()=>{selected=period;preferences.set(agendaKey,period);applyPeriod();wrapper.scrollTop=0};periodButtons[period]=button;tabs.append(button)}
  const wrapper=document.createElement('div');wrapper.className='evaluation-list-scroll';wrapper.setAttribute('role','region');wrapper.setAttribute('aria-label','Agenda de avaliação em listagem');wrapper.tabIndex=0;
  const table=document.createElement('table');table.className='evaluation-agenda-table';const caption=document.createElement('caption');caption.textContent=(isEvaluationAgenda(profile)?'Avaliação':profile.professionalName||profile.name||'Agenda')+' — '+displayDate(day);table.append(caption);
  const head=document.createElement('thead'),header=document.createElement('tr');for(const label of ['Hora','Nome do paciente','Presença','Cobrança','Convênio',isEvaluationAgenda(profile)?'Tipo de avaliação':'Tipo de atendimento','Última visita','Nº prontuário']){const th=document.createElement('th');th.scope='col';th.textContent=label;header.append(th)}head.append(header);table.append(head);
@@ -25,5 +32,10 @@ export function renderEvaluationAgenda(root,records,day,profile={},options={}){
    body.append(row);
   }
  }
- table.append(body);wrapper.append(table);root.append(wrapper);return wrapper;
+ function applyPeriod(){
+  for(const [period,button] of Object.entries(periodButtons)){button.setAttribute('aria-pressed',String(period===selected));button.classList.toggle('active',period===selected)}
+  for(const row of body.children)row.hidden=(row.dataset.time<'12:00'?'manha':'tarde')!==selected;
+  caption.textContent=(isEvaluationAgenda(profile)?'Avaliação':profile.professionalName||profile.name||'Agenda')+' — '+displayDate(day)+' — '+(selected==='manha'?'Manhã':'Tarde');
+ }
+ applyPeriod();table.append(body);wrapper.append(table);root.append(tabs,wrapper);return wrapper;
 }

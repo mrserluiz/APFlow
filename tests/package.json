@@ -12,7 +12,7 @@
     "test:evolution-integration": "node evolution-integration.test.cjs",
     "test:evolution-rules": "firebase emulators:exec --config ../firebase.evolution-test.json --project demo-apflow-evolution --only firestore \"node evolution-rules.test.mjs\"",
     "test:appointment-procedures": "node appointment-procedures.test.cjs",
-    "test:evaluation": "node evaluation-agenda.test.mjs",
+    "test:evaluation": "node evaluation-agenda.test.mjs && node evaluation-periods.test.mjs",
     "test:agenda-settings": "node agenda-settings.test.mjs && node agenda-config-sync.test.mjs",
     "test:agenda-config-rules": "firebase emulators:exec --config ../firebase.evolution-test.json --project demo-apflow-config --only firestore \"node agenda-config-rules.test.mjs\""
   },
